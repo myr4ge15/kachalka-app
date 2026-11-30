@@ -101,6 +101,14 @@ jobs:
   # Образ Playwright: Chromium и системные библиотеки уже внутри (v6.3.3).
   # Версия = @playwright/test из package-lock.json — единственное место, где она записана.
   e2e:
+    name: e2e (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: chromium-1, args: '--project=chromium --shard=1/2' }
+          - { suite: chromium-2, args: '--project=chromium --shard=2/2' }
+          - { suite: pwa, args: '--project=pwa --workers=1' }
     runs-on: ubuntu-24.04  # закреплено 15.10.2026: ubuntu-latest с 19.10 → Ubuntu 26 (runner-images#14748)
     timeout-minutes: 20
     container:
@@ -119,20 +127,21 @@ jobs:
         run: node -e "const v=require('./node_modules/@playwright/test/package.json').version; if (v !== '1.63.0') { console.error('Образ Playwright 1.63.0, а пакет ' + v + ' — обнови image в test.yml'); process.exit(1) }"
 
       - name: Smoke build
+        if: matrix.suite == 'pwa'
         run: npx vite build
 
       # Сети тесту не нужно (офлайн-ветка входа), ключи Supabase подставляет
       # playwright.config.js — секреты в CI не требуются.
       - name: Smoke e2e (Playwright)
         env:
-          E2E_PWA: '1'
-        run: npm run test:e2e
+          E2E_PWA: ${{ matrix.suite == 'pwa' && '1' || '' }}
+        run: npm run test:e2e -- ${{ matrix.args }}
 
       - name: Upload e2e report
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 (Node 24; v5 был на Node 20)
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.suite }}
           path: playwright-report/
           retention-days: 7
 
