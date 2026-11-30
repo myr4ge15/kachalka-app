@@ -33,6 +33,7 @@ import TemplatePicker from '../components/templates/TemplatePicker.jsx'
 import { withLoad, loadValue } from '../lib/setLoad.js'
 import ExerciseCard from '../components/exercises/ExerciseCard.jsx'
 import DateField from '../components/ui/DateField.jsx'
+import { workoutStartTime, withStartTime } from '../lib/dates.js'
 import WorkoutActions from '../components/workout/WorkoutActions.jsx'
 import SaveBar from '../components/workout/SaveBar.jsx'
 import { useFieldViewport } from '../hooks/useFieldViewport.js'
@@ -641,7 +642,14 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
         <BackButton onClick={() => onBack?.()} />
         <div className="wk-head-main">
           <h2 className="screen-title wk-title">{isNew ? 'Новая тренировка' : 'Тренировка'}</h2>
-          {!loading && <DateField performedAt={performedAt} onChange={setPerformedAt} />}
+          {!loading && <div className="wk-start">
+            <DateField performedAt={performedAt} onChange={setPerformedAt} />
+            <label className="date-chip">
+              Начало {workoutStartTime(performedAt)}
+              <input type="time" aria-label="Время начала тренировки" required value={workoutStartTime(performedAt)}
+                onChange={e => { if (e.target.value) setPerformedAt(withStartTime(performedAt, e.target.value)) }} />
+            </label>
+          </div>}
         </div>
         {isNew && entries.length > 0 && !clearArm && (
           <button className="wk-clear" disabled={saving} onClick={() => setClearArm(true)}>

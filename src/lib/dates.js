@@ -3,7 +3,7 @@
 // Вынесено из FeedScreen/NotificationsScreen, где fmtWhen дублировался один-в-один.
 // ============================================================================
 
-import { localYmd } from './calendar.js'
+import { localYmd, toDate } from './calendar.js'
 
 function sameDay(a, b) {
   return (
@@ -41,7 +41,7 @@ export function fmtDate(iso) {
 // инъектируется в тестах. Пустой/невалидный вход → ''.
 export function fmtDayChip(iso, now = new Date()) {
   if (!iso) return ''
-  const d = new Date(iso)
+  const d = toDate(iso)
   if (Number.isNaN(d.getTime())) return ''
   const today = new Date(now)
   const yesterday = new Date(now)
@@ -61,7 +61,7 @@ const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
 export function fmtCardDate(iso, now = new Date()) {
   const chip = fmtDayChip(iso, now)
   if (!chip || /^(Сегодня|Вчера),/.test(chip)) return chip
-  return `${WEEKDAYS[new Date(iso).getDay()]}, ${chip}`
+  return `${WEEKDAYS[toDate(iso).getDay()]}, ${chip}`
 }
 
 // ISO-дата (performed_at) → YYYY-MM-DD для <input type=date> в ЛОКАЛЬНОМ поясе
@@ -69,6 +69,20 @@ export function fmtCardDate(iso, now = new Date()) {
 // и календаря — одно правило `calendar.localYmd` (аудит 14.10: был свой расчет через offset).
 export function toDateInput(iso) {
   return localYmd(iso || new Date())
+}
+
+export function workoutStartTime(iso) {
+  if (!iso || !String(iso).includes('T')) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+}
+
+export function withStartTime(iso, time) {
+  const date = new Date(toDate(iso))
+  const [hour, minute] = time.split(':').map(Number)
+  date.setHours(hour, minute, 0, 0)
+  return date.toISOString()
 }
 
 // YYYY-MM-DD из <input type=date> → ISO, СОХРАНЯЯ время суток исходной даты

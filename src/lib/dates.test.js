@@ -1,5 +1,34 @@
-import { describe, it, expect } from 'vitest'
-import { fmtAgo, fmtDate, toDateInput, fromDateInput, fmtDayChip, fmtCardDate } from './dates.js'
+import { describe, it, expect, vi } from 'vitest'
+import { fmtAgo, fmtDate, fmtHomeTitle, fmtWhen, toDateInput, fromDateInput, fmtDayChip, fmtCardDate, withStartTime, workoutStartTime } from './dates.js'
+
+it('форматирует местный день и часы около полуночи', () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date(2026, 10, 30, 0, 5))
+    expect(fmtHomeTitle()).toBe('Понедельник, 30 ноября')
+    expect(fmtWhen(new Date().toISOString())).toBe('сегодня · 00:05')
+    expect(fmtWhen(new Date(2026, 10, 29, 23, 55))).toBe('вчера · 23:55')
+    expect(fmtWhen(new Date(2026, 10, 28, 12))).toBe('28.11.2026')
+    expect(fmtWhen('')).toBe('')
+    expect(fmtWhen('invalid')).toBe('')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('показывает местное начало, в том числе полночь; старая дата без времени остается датой', () => {
+  const day = '2026-11-27'
+  expect(workoutStartTime(day)).toBe('')
+  expect(workoutStartTime()).toBe('')
+  expect(workoutStartTime('T-invalid')).toBe('')
+  expect(fmtCardDate(day, new Date(2026, 10, 30))).toBe('Пт, 27 ноября')
+  const midnight = withStartTime(day, '00:00')
+  const late = withStartTime(midnight, '23:45')
+  expect(toDateInput(midnight)).toBe(day)
+  expect(toDateInput(late)).toBe(day)
+  expect(workoutStartTime(midnight)).toBe('00:00')
+  expect(workoutStartTime(late)).toBe('23:45')
+})
 
 describe('fmtDate', () => {
   it('формат дд.мм.гггг', () => {

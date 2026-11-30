@@ -16,17 +16,19 @@ import NavLayers from '../ui/NavLayers.jsx'
 import BackButton from '../ui/BackButton.jsx'
 import Icon from '../ui/Icon.jsx'
 import ExerciseReviews from './ExerciseReviews.jsx'
-import { IS_BETA } from '../../lib/appVersion.js'
+import MenuRow from '../ui/MenuRow.jsx'
 
 // Упражнение — отдельным экраном поверх справочника (NavLayers, 23.10.2026, замечание владельца: форма
 // «разворотом на полстраницы»). head — шапка раздела от Админки (назад в меню); onDeepChange(bool) — открыто
 // упражнение: свайп ведет его, а не раздел. contentRef/edgeSwipeOn — для свайпа «назад» к списку.
 export default function ExercisesSection({ exercises, userId, online, errMsg, head = null, contentRef, edgeSwipeOn = false, onDeepChange }) {
   const [editing, setEditing] = useState(null)
+  const [reviewsOpen, setReviewsOpen] = useState(false)
+  const deepOpen = reviewsOpen || editing !== null
   const [busy, setBusy] = useState(false)
   const deepRef = useRef(onDeepChange)
   deepRef.current = onDeepChange
-  useEffect(() => { deepRef.current?.(editing !== null) }, [editing])
+  useEffect(() => { deepRef.current?.(deepOpen) }, [deepOpen])
   useEffect(() => () => deepRef.current?.(false), [])
 
   // Слияние дублей
@@ -115,12 +117,12 @@ export default function ExercisesSection({ exercises, userId, online, errMsg, he
     }
   }
 
-  const closeEdit = () => setEditing(null)
+  const closeEdit = () => { setEditing(null); setReviewsOpen(false) }
   const list = (
     <div className="screen admin">
     {head}
     <section className="sec">
-      {IS_BETA && online && <ExerciseReviews key={userId} />}
+      <MenuRow icon="check" title="Проверка мышц" onClick={() => setReviewsOpen(true)} disabled={!online} />
       <ExerciseCatalog list={live} userId={userId} admin online={online} onEdit={setEditing} onToggleHidden={toggleHidden} />
 
       {mergedCount > 0 && (
@@ -178,15 +180,16 @@ export default function ExercisesSection({ exercises, userId, online, errMsg, he
   )
 
   return (
-    <NavLayers open={editing !== null} onBack={closeEdit} under={list} contentRef={contentRef} swipe={edgeSwipeOn}>
-      {editing && (
+    <NavLayers open={deepOpen} onBack={closeEdit} under={list} contentRef={contentRef} swipe={edgeSwipeOn}>
+      {deepOpen && (
         <div className="screen admin">
           <div className="admin-head">
             <BackButton onClick={closeEdit} label="Назад к справочнику" />
-            <h2 className="admin-title">Упражнение</h2>
+            <h2 className="admin-title">{reviewsOpen ? 'Проверка мышц' : 'Упражнение'}</h2>
           </div>
-          <ExerciseEditForm key={editing.id} ex={editing} groups={groups} admin busy={busy} saveDisabled={!online}
-            onCancel={closeEdit} onSubmit={save} />
+          {reviewsOpen ? (online ? <ExerciseReviews key={userId} /> : <p role="status">Для проверки мышц нужна сеть.</p>) :
+            <ExerciseEditForm key={editing.id} ex={editing} groups={groups} admin busy={busy} saveDisabled={!online}
+              onCancel={closeEdit} onSubmit={save} />}
         </div>
       )}
     </NavLayers>

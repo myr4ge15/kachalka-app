@@ -24,7 +24,7 @@ import WorkoutCalendar from '../components/workout/WorkoutCalendar.jsx'
 import { defaultTemplateName, templateExercisesFromWorkout } from '../lib/templateFromWorkout.js'
 import { HAPTIC, vibrate } from '../lib/haptics.js'
 import { onReselect } from '../lib/appEvents.js'
-import { fmtCardDate } from '../lib/dates.js'
+import { fmtCardDate, workoutStartTime } from '../lib/dates.js'
 import { settleScroll } from '../lib/scrollBox.js'
 import { useEdgeSwipeBack } from '../hooks/useEdgeSwipeBack.js'
 
@@ -382,6 +382,7 @@ export default function HistoryScreen({
         {shown.map((w) => {
           const { exCount, setCount } = summarize(w)
           const unsynced = Boolean(w._dirty)
+          const startTime = workoutStartTime(w.performed_at)
           const isOpen = !selectMode && selected === w.id
           return (
             <button
@@ -398,6 +399,7 @@ export default function HistoryScreen({
                 <div>
                   <div className="history-date">
                     {fmtCardDate(w.performed_at)}
+                    {startTime && ` · ${startTime}`}
                     {unsynced && <span className="dot-unsynced" title="Ждет синхронизации">●</span>}
                   </div>
                   <div className="muted history-sub">

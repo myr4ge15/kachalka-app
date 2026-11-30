@@ -69,6 +69,7 @@ test('вход → запись тренировки → она в истори�
   // классу: разметка кнопки меняется с редизайном, подпись — нет. Десктопная
   // «+ Добавить тренировку» на мобиле скрыта.
   await page.getByRole('button', { name: 'Записать тренировку' }).click()
+  await page.getByLabel('Время начала тренировки').fill('07:15')
   
   await page.getByRole('button', { name: 'Добавить упражнение' }).click()
   await pickerItem(page, EXERCISE).click()
@@ -122,6 +123,8 @@ test('вход → запись тренировки → она в истори�
   await openTab(page, 'Тренировки')
 
   const afterReload = historyCard(page)
+  await expect(afterReload).toContainText('07:15')
+  if (!process.env.CI) await page.screenshot({ path: 'work/fb_c2347e89.png' })
   await expect(afterReload).toContainText(EXERCISE)
   await expect(afterReload).toContainText('60×8')
   await expect(afterReload).toContainText(SECOND_EXERCISE)

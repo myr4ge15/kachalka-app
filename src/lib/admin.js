@@ -57,7 +57,7 @@ async function accessToken() {
   }
 }
 
-// Бета. RLS допускает к чтению только админа, решение RPC сверяет с версией карточки.
+// RLS допускает к чтению только админа, решение RPC сверяет с версией карточки.
 export async function adminExerciseReviews() {
   const { data, error } = await withTimeout(supabase.from('exercise_ai_reviews')
     .select('exercise_id,revision,status,card,result').in('status', ['suggest', 'unclear'])

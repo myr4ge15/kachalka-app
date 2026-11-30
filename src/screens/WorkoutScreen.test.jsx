@@ -543,9 +543,13 @@ describe('WorkoutScreen', () => {
     const first = render(<WorkoutScreen user={user} />)
     const input = screen.getByLabelText('Дата тренировки')
     fireEvent.change(input, { target: { value: '2026-07-20' } })
+    const time = screen.getByLabelText('Время начала тренировки')
+    fireEvent.change(time, { target: { value: '20:30' } })
+    fireEvent.change(time, { target: { value: '' } })
     first.unmount()
     render(<WorkoutScreen user={user} />)
     expect(screen.getByLabelText('Дата тренировки')).toHaveValue('2026-07-20')
+    expect(screen.getByLabelText('Время начала тренировки')).toHaveValue('20:30')
   })
 
   it('незаполненный подход не входит в счетчик и о нем сказано', async () => {

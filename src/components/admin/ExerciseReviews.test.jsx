@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ExerciseReviews from './ExerciseReviews.jsx'
 import { adminExerciseReviews, adminResolveExerciseReview } from '../../lib/admin.js'
@@ -14,7 +14,7 @@ beforeEach(() => { vi.resetAllMocks() })
 async function open() {
   const user = userEvent.setup()
   render(<ExerciseReviews />)
-  await user.click(screen.getByRole('button', { name: 'Проверка мышц' }))
+  await waitFor(() => expect(screen.getByText('Обновить список')).toBeEnabled())
   return user
 }
 
@@ -45,6 +45,12 @@ it('неоднозначную карточку можно оставить, у�
   expect(screen.getByText('Предложение закрыто.')).toBeVisible()
 })
 
+it('показывает предложение для упражнения без текущей разметки', async () => {
+  adminExerciseReviews.mockResolvedValue([{ ...row, card: { name: 'Разгибание', secondary: [] } }])
+  await open()
+  expect(screen.getByText('Сейчас — Не указаны')).toBeVisible()
+})
+
 it('повторяет загрузку и сохраняет карточку при ошибке решения', async () => {
   adminExerciseReviews.mockRejectedValueOnce(Error()).mockResolvedValueOnce([row]).mockResolvedValueOnce([])
   adminResolveExerciseReview.mockRejectedValue(Error())
@@ -53,8 +59,6 @@ it('повторяет загрузку и сохраняет карточку �
   await user.click(screen.getByText('Обновить список'))
   await user.click(screen.getByText('Применить'))
   expect(screen.getByText(/Не удалось сохранить/)).toBeVisible()
-  await user.click(screen.getByText('Проверка мышц'))
-  expect(screen.queryByText('Применить')).toBeNull()
-  await user.click(screen.getByText('Проверка мышц'))
+  await user.click(screen.getByText('Обновить список'))
   expect(screen.getByText('Предложений пока нет.')).toBeVisible()
 })

@@ -1,9 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { adminExerciseReviews, adminResolveExerciseReview } from '../../lib/admin.js'
 import { labelOf } from '../../lib/muscles.js'
 import { useAliveRef } from '../../hooks/useAliveRef.js'
-import { useRevealFocus } from '../../hooks/useRevealFocus.js'
-import MenuRow from '../ui/MenuRow.jsx'
 
 function muscles(card) {
   const primary = [card.muscle_group, labelOf(card.submuscle)].filter(Boolean).join(' / ')
@@ -12,14 +10,12 @@ function muscles(card) {
 }
 
 export default function ExerciseReviews() {
-  const [open, setOpen] = useState(false)
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const alive = useAliveRef()
-  const reveal = useRevealFocus(open ? 'reviews' : null)
 
-  async function load() {
+  const load = useCallback(async () => {
     setBusy(true)
     setMessage('')
     try {
@@ -30,7 +26,8 @@ export default function ExerciseReviews() {
     } finally {
       if (alive.current) setBusy(false)
     }
-  }
+  }, [alive])
+  useEffect(() => { void load() }, [load])
 
   async function resolve(row, apply) {
     setBusy(true)
@@ -47,12 +44,7 @@ export default function ExerciseReviews() {
     }
   }
 
-  return <section ref={reveal}>
-    <MenuRow icon="check" kind="expand" title="Проверка мышц" open={open} onClick={() => {
-      setOpen(!open)
-      if (!open && !busy) void load()
-    }} />
-    {open && <>
+  return <section className="sec">
       {rows?.map(row => <article className="card" key={row.revision}>
         <strong>{row.card.name}</strong>
         <p>Сейчас — {muscles(row.card)}</p>
@@ -66,6 +58,5 @@ export default function ExerciseReviews() {
       </article>)}
       <p role="status">{message || (busy ? 'Подождите…' : rows?.length === 0 ? 'Предложений пока нет.' : '')}</p>
       <button className="btn ghost" disabled={busy} onClick={load}>Обновить список</button>
-    </>}
   </section>
 }
