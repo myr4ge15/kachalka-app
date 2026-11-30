@@ -12,11 +12,12 @@
 // высокие вехи навсегда) — для этого локальный maxStreakWeeks.
 // ============================================================================
 import { weekIndexOf } from './calendar.js'
-import { mainEntries } from './entries.js'
+import { mainEntries, workoutChronology } from './entries.js'
 import { currentStreak, totalTonnage, fmtTonnage } from './profileStats.js'
 import { minePrs } from './records.js'
 import { cmpIsoAsc } from './cmp.js'
 import { normMetric, setTonnage } from './metric.js'
+import { personalBadgeHistory, PERSONAL_BADGES } from './personalBadges.js'
 
 // Максимальная серия недель подряд за всю историю (число КАЛЕНДАРНЫХ недель с
 // хотя бы одной тренировкой, идущих без пропуска). Пусто → 0.
@@ -41,6 +42,7 @@ export function maxStreakWeeks(workouts) {
 // какое поле из currentValues сравнивать с `threshold`. Для объема threshold в
 // КГ (сравнивается с тоннажем в кг), в UI показывается тоннами через fmtTonnage.
 export const BADGES = [
+  ...PERSONAL_BADGES,
   // Регулярность (число тренировок)
   { id: 'reg_1', cat: 'regularity', valueKey: 'count', threshold: 1, icon: '🌱', name: 'Первый шаг', desc: 'Первая тренировка в журнале' },
   { id: 'reg_10', cat: 'regularity', valueKey: 'count', threshold: 10, icon: '💪', name: '10 тренировок', desc: 'Десять тренировок позади' },
@@ -62,6 +64,7 @@ export const BADGES = [
 
 // Порядок категорий для экрана + подписи.
 export const BADGE_CATS = [
+  { cat: 'personal', label: 'Личные достижения', icon: '🏅' },
   { cat: 'regularity', label: 'Регулярность', icon: '⚡' },
   { cat: 'streak', label: 'Серии подряд', icon: '🔥' },
   { cat: 'volume', label: 'Объем', icon: '🦍' },
@@ -70,9 +73,11 @@ export const BADGE_CATS = [
 
 // Один проход по истории → значения всех метрик, на которых стоят вехи.
 // Переиспользуем готовые функции, серию берем максимальную за историю.
-export function currentValues(workouts, now = new Date()) {
+export function currentValues(workouts, now = new Date(), personal = personalBadgeHistory(workouts ?? [])) {
   const list = workouts ?? []
   return {
+    ...Object.fromEntries(Object.keys(personal.earned).map(id => [id, 1])),
+    signature: personal.leader?.count ?? 0,
     count: list.length,
     streakWeeks: currentStreak(list, now), // текущая — для справки/подписи
     maxStreakWeeks: maxStreakWeeks(list), // драйвер бейджей серий
@@ -111,9 +116,10 @@ export function evaluateBadges(values, earnedMap, now = new Date()) {
 
 // Ближайшая незакрытая веха (по проценту готовности) — для шапки экрана
 // «до <бейдж> — еще N». null, если все получено.
-export function nextBadge(values) {
+export function nextBadge(values, earnedMap = {}) {
   let best = null
   for (const def of BADGES) {
+    if (earnedMap[def.id] || (def.cat === 'personal' && !values[def.valueKey])) continue
     const p = badgeProgress(def, values)
     if (p.done) continue
     if (!best || p.pct > best.pct) {
@@ -139,8 +145,8 @@ export function fmtBadgeValue(def, value) {
 // пересек порог; рекорды — дата N-го личного рекорда (minePrs хронологичен);
 // серии — дата тренировки, завершившей серию нужной длины (первая тренировка
 // завершающей недели). Для незакрытых вех записи нет.
-export function badgeEarnedDates(workouts) {
-  const out = {}
+export function badgeEarnedDates(workouts, personal = personalBadgeHistory(workouts ?? [])) {
+  const out = Object.fromEntries(Object.entries(personal.earned).map(([id, rec]) => [id, rec.at]))
   const chron = [...(workouts ?? [])]
     .filter((w) => w.performed_at)
     .sort((a, b) => cmpIsoAsc(a.performed_at, b.performed_at) || cmpIsoAsc(a.created_at, b.created_at))
@@ -200,4 +206,39 @@ export function badgeEarnedDates(workouts) {
   }
 
   return out
+}
+
+// На Главной нужен достижимый следующий шаг. Для серии важна текущая цепочка,
+// а исторический максимум исключает уже заработанные награды до разметки meta.
+export function homeBadgeHint(workouts, earnedMap = {}, now = new Date()) {
+  if (!workouts.length) return null
+  const latest = workouts.reduce((a, b) => workoutChronology(a, b) > 0 ? a : b)
+  const personal = personalBadgeHistory(workouts)
+  const week = weekIndexOf(latest.performed_at)
+  const firstOfWeek = !workouts.some(w => w !== latest && weekIndexOf(w.performed_at) === week)
+  const streak = currentStreak(workouts, now)
+  const maxStreak = maxStreakWeeks(workouts)
+  const options = []
+  for (const def of BADGES) {
+    if (earnedMap[def.id]) continue
+    let value, step, advanced
+    if (def.cat === 'regularity') {
+      value = workouts.length
+      step = 'Запиши ещё одну тренировку'
+      advanced = true
+    } else if (def.cat === 'streak' && maxStreak < def.threshold) {
+      value = streak
+      step = week === weekIndexOf(now) ? 'Запиши тренировку на следующей неделе' : 'Запиши тренировку на этой неделе'
+      advanced = firstOfWeek
+    } else if (def.id === 'signature') {
+      value = personal.leader?.count
+      step = 'Повтори упражнение ещё в одну неделю'
+      advanced = personal.leader?.workoutId === latest.id
+    } else continue
+    if (value > 0 && value === def.threshold - 1) {
+      options.push({ id: def.id, name: def.name, step, advanced, pct: value / def.threshold })
+    }
+  }
+  options.sort((a, b) => Number(b.advanced) - Number(a.advanced) || b.pct - a.pct)
+  return options[0] ?? null
 }

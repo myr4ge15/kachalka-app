@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { dismissMonthlySummary } from '../db/insights.js'
+import { dismissMonthlySummary, markBadgeHintSeen } from '../db/insights.js'
 import { monthKey } from '../lib/monthlySummary.js'
 import { monthOf, shiftMonth } from '../lib/calendar.js'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -9,7 +9,7 @@ import { fmtHomeTitle } from '../lib/dates.js'
 import HomeScreen from './HomeScreen.jsx'
 
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: vi.fn() }))
-vi.mock('../db/insights.js', () => ({ getHomeData: vi.fn(), dismissMonthlySummary: vi.fn().mockResolvedValue(undefined), markMonthlySummaryOpened: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../db/insights.js', () => ({ getHomeData: vi.fn(), dismissMonthlySummary: vi.fn().mockResolvedValue(undefined), markMonthlySummaryOpened: vi.fn().mockResolvedValue(undefined), markBadgeHintSeen: vi.fn().mockResolvedValue(undefined) }))
 
 const user = { id: 'u1', name: 'Саня' }
 const scrollIntoView = vi.fn()
@@ -50,6 +50,16 @@ const readyHome = {
 }
 
 describe('HomeScreen', () => {
+  it('открывает конкретный значок из подсказки и запоминает просмотр', () => {
+    const openBadge = vi.fn()
+    vi.mocked(useLiveQuery).mockReturnValue({ ...readyHome,
+      badgeHint: { id: 'signature', name: 'Коронный номер', step: 'Повтори упражнение ещё в одну неделю' },
+    })
+    render(<HomeScreen user={user} onOpenBadge={openBadge} monthlyAutoBlocked />)
+    fireEvent.click(screen.getByRole('button', { name: /До значка «Коронный номер»/ }))
+    expect(openBadge).toHaveBeenCalledWith('signature')
+    expect(markBadgeHintSeen).toHaveBeenCalledWith(user.id, 'signature')
+  })
   it('раскрывает сравнение лучших подходов на Главной', () => {
     const openProgress = vi.fn()
     vi.mocked(useLiveQuery).mockReturnValue({

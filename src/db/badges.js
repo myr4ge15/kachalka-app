@@ -13,6 +13,7 @@
 import { getWorkouts, getBadges } from './repo.js'
 import { updateSyncedMeta } from './userMeta.js'
 import { nowIso } from './local.js'
+import { personalBadgeHistory } from '../lib/personalBadges.js'
 import {
   BADGES,
   BADGE_CATS,
@@ -29,7 +30,8 @@ const BADGE_BY_ID = Object.fromEntries(BADGES.map((b) => [b.id, b]))
 // сводка (получено X из Y) и ближайшая незакрытая веха. Только чтение.
 export async function getBadgesView(userId) {
   const [workouts, earnedMap] = await Promise.all([getWorkouts(userId), getBadges(userId)])
-  const values = currentValues(workouts)
+  const personal = personalBadgeHistory(workouts)
+  const values = currentValues(workouts, undefined, personal)
   const cats = BADGE_CATS.map((c) => {
     const defs = BADGES.filter((b) => b.cat === c.cat)
     const badges = defs.map((def) => {
@@ -37,7 +39,9 @@ export async function getBadgesView(userId) {
       const rec = earnedMap[def.id]
       // Получен = закрыт сейчас ИЛИ уже отмечен в meta (необратимость).
       const done = progress.done || !!rec
-      return { def, done, at: rec?.at ?? null, backfilled: !!rec?.backfilled, progress }
+      const exerciseName = rec?.name ?? personal.earned[def.id]?.name ??
+        (def.id === 'signature' ? personal.leader?.name : null)
+      return { def, done, at: rec?.at ?? null, backfilled: !!rec?.backfilled, progress, exerciseName }
     })
     return {
       cat: c.cat,
@@ -58,7 +62,7 @@ export async function getBadgesView(userId) {
     cats,
     total: BADGES.length,
     earnedCount: earned.length,
-    next: nextBadge(values),
+    next: nextBadge(values, earnedMap),
     values,
   }
 }
@@ -73,8 +77,9 @@ export async function getBadgesView(userId) {
 // перетиралась картой, собранной из старого (РЕВЬЮ-КОДА-2026-10-02, мелочи).
 export async function backfillBadges(userId) {
   const workouts = await getWorkouts(userId)
-  const values = currentValues(workouts)
-  const dates = badgeEarnedDates(workouts) // точные исторические даты (Slice 2)
+  const personal = personalBadgeHistory(workouts)
+  const values = currentValues(workouts, undefined, personal)
+  const dates = badgeEarnedDates(workouts, personal)
   const now = nowIso()
   await updateSyncedMeta(userId, 'badges', (cur) => {
     const earnedMap = asBadgeMap(cur)
@@ -82,7 +87,7 @@ export async function backfillBadges(userId) {
     let changed = false
     for (const def of BADGES) {
       if (!next[def.id] && badgeProgress(def, values).done) {
-        next[def.id] = { at: dates[def.id] ?? now, backfilled: true }
+        next[def.id] = { at: dates[def.id] ?? now, backfilled: true, name: personal.earned[def.id]?.name }
         changed = true
       }
     }
@@ -100,9 +105,10 @@ function asBadgeMap(v) {
 // (meta еще пуста — фича только включилась у пользователя с историей) считаем
 // бэкфиллом: даты проставляем, но тост НЕ показываем и на «Колокольчик» не шлем
 // (не спамим десятком исторических вех). Дальше — уже живое получение с тостом.
-export async function detectBadgesOnSave(userId) {
+export async function detectBadgesOnSave(userId, workoutId) {
   const workouts = await getWorkouts(userId)
-  const values = currentValues(workouts)
+  const personal = personalBadgeHistory(workouts)
+  const values = currentValues(workouts, undefined, personal)
   const now = nowIso()
   // Решение (что нового, первый ли проход) принимаем по карте, прочитанной ВНУТРИ
   // транзакции записи — см. комментарий у backfillBadges.
@@ -114,11 +120,14 @@ export async function detectBadgesOnSave(userId) {
     newlyEarned = evaluateBadges(values, earnedMap).newlyEarned
     if (!newlyEarned.length) return cur
     // Первый проход (бэкфилл истории) — исторические даты; живое получение — сейчас.
-    const dates = firstPass ? badgeEarnedDates(workouts) : null
+    const dates = firstPass ? badgeEarnedDates(workouts, personal) : null
     const next = { ...earnedMap }
     for (const id of newlyEarned) {
-      next[id] = { at: firstPass ? (dates[id] ?? now) : now, backfilled: firstPass }
+      const result = personal.earned[id]
+      const backfilled = firstPass || Boolean(result && workoutId && result.workoutId !== workoutId)
+      next[id] = { at: result?.at ?? dates?.[id] ?? now, backfilled, name: result?.name }
     }
+    newlyEarned = newlyEarned.filter(id => !next[id].backfilled)
     return next
   })
   if (!newlyEarned.length || firstPass) return []

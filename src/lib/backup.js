@@ -373,7 +373,7 @@ export function mergeBadgesForImport(curBadges, snapBadges) {
     if (cur[id]) continue
     // backfilled:true — восстановленная веха историческая: не должна всплывать
     // непрочитанным на колокольчике и праздничным тостом (см. db/badges.js).
-    add[id] = { at: rec.at, backfilled: true }
+    add[id] = { at: rec.at, backfilled: true, ...(typeof rec.name === 'string' ? { name: rec.name } : {}) }
   }
   return Object.keys(add).length ? { ...cur, ...add } : null
 }

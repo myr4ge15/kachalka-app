@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getBadgesView, backfillBadges } from '../db/badges.js'
 import { fmtBadgeValue } from '../lib/badges.js'
@@ -12,13 +12,20 @@ import BackButton from '../components/ui/BackButton.jsx'
 // обновляется через useLiveQuery. Схему/синк не трогаем.
 //
 // Пропсы: user, onBack().
-export default function AchievementsScreen({ user, onBack }) {
+export default function AchievementsScreen({ user, onBack, targetId }) {
   // Первый заход — тихо размечаем исторические вехи (без тостов/колокольчика),
   // чтобы у уже заслуженных бейджей появилась дата и держалась необратимость.
   useEffect(() => { backfillBadges(user.id).catch(() => { /* разметка необязательна */ }) }, [user.id])
 
   const data = useLiveQuery(() => getBadgesView(user.id), [user.id])
   const loading = data === undefined
+  const target = useRef(null)
+  useEffect(() => {
+    if (!loading && target.current) {
+      target.current.scrollIntoView?.({ block: 'center' })
+      target.current.focus({ preventScroll: true })
+    }
+  }, [loading, targetId])
   const pct = data && data.total > 0 ? Math.round((data.earnedCount / data.total) * 100) : 0
 
   return (
@@ -59,6 +66,8 @@ export default function AchievementsScreen({ user, onBack }) {
                 {c.badges.map((b) => (
                   <div
                     key={b.def.id}
+                      ref={b.def.id === targetId ? target : undefined}
+                      tabIndex={b.def.id === targetId ? -1 : undefined}
                     className={'ach-badge ' + (b.done ? 'on' : 'off')}
                     title={b.def.desc}
                   >
@@ -69,6 +78,7 @@ export default function AchievementsScreen({ user, onBack }) {
                         У полученных тоже (fb_8b4685cc): ряд тянется по самой высокой плитке, и без
                         описания полученная оставалась пустой наполовину. */}
                     {b.def.desc && <div className="ach-desc">{b.def.desc}</div>}
+                    {b.exerciseName && <div className="ach-desc">{b.exerciseName}</div>}
                     {b.done ? (
                       <div className="ach-dt">
                         {b.at ? fmtWhen(b.at) : 'получено'}

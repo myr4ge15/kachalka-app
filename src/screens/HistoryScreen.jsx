@@ -86,6 +86,7 @@ export default function HistoryScreen({
   onNewChange,
   onCalmChange,
   onOpenProgress,
+  onOpenBadge,
   contentRef,
   edgeSwipeOn = false,
 }) {
@@ -230,6 +231,11 @@ export default function HistoryScreen({
   function openFinishProgress(exerciseId) {
     setFinishResult(null)
     onOpenProgress?.(exerciseId)
+  }
+
+  function openFinishBadge(id) {
+    setFinishResult(null)
+    onOpenBadge?.(id)
   }
 
   async function createFinishTemplate() {
@@ -499,6 +505,7 @@ export default function HistoryScreen({
             events={finishResult.events}
             onDone={() => setFinishResult(null)}
             onOpenProgress={openFinishProgress}
+            onOpenBadge={openFinishBadge}
             onCreateTemplate={createFinishTemplate}
             templateStatus={finishTemplate.status}
             templateMessage={finishTemplate.message}
@@ -545,6 +552,7 @@ export default function HistoryScreen({
           events={finishResult.events}
           onDone={() => setFinishResult(null)}
           onOpenProgress={openFinishProgress}
+          onOpenBadge={openFinishBadge}
           onCreateTemplate={createFinishTemplate}
           templateStatus={finishTemplate.status}
           templateMessage={finishTemplate.message}

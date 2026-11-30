@@ -123,7 +123,8 @@ export function workoutFinishEvents({
       kind: 'badge',
       emoji: '🏆',
       title: newBadges.length > 1 ? 'Новые достижения!' : 'Новое достижение!',
-      text: `${top.icon} ${top.name}${extra}`,
+      text: `${top.icon} ${top.name}${extra}${top.desc ? ' · ' + top.desc : ''}`,
+      ...(top.id ? { awards: newBadges } : {}),
       exerciseId: null,
       celebrated: true,
     })

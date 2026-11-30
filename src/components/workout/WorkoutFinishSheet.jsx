@@ -11,6 +11,7 @@ export default function WorkoutFinishSheet({
   events = [],
   onDone,
   onOpenProgress,
+  onOpenBadge,
   onCreateTemplate,
   templateStatus = 'idle',
   templateMessage = null,
@@ -18,8 +19,10 @@ export default function WorkoutFinishSheet({
   const summary = workoutFinishSummary(workout)
   const tonnage = fmtTonnage(summary.tonnage)
   const duration = formatWorkoutDuration(summary.durationSeconds)
-  const mainEvent = events[0] ?? null
-  const extraEvents = events.slice(1, 3)
+  const badgeEvent = events.find(event => event.awards?.length)
+  const otherEvents = events.filter(event => event !== badgeEvent)
+  const mainEvent = otherEvents[0] ?? null
+  const extraEvents = otherEvents.slice(1, 3)
   const templateBusy = templateStatus === 'busy'
   const templateDone = templateStatus === 'done'
 
@@ -97,6 +100,20 @@ export default function WorkoutFinishSheet({
           >
             Посмотреть прогресс
           </button>
+        )}
+
+        {badgeEvent && (
+          <section className="finish-badges" aria-label={badgeEvent.title}>
+            <strong>{badgeEvent.title}</strong>
+            {badgeEvent.awards.map(def => <div key={def.id}>
+              <span className="finish-badge-icon" aria-hidden="true">{def.icon}</span>
+              <h3>{def.name}</h3>
+              <p>{def.desc}</p>
+            </div>)}
+            {onOpenBadge && <button className="btn outline" onClick={() => onOpenBadge(badgeEvent.awards[0].id)}>
+              Все достижения
+            </button>}
+          </section>
         )}
 
         {onCreateTemplate && (

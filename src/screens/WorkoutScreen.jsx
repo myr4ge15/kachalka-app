@@ -502,7 +502,7 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
           // перекрыт рекордом/целью.
           const prs = await detectNewPrsOnSave(user.id, wId)
           const reached = await detectGoalReachedOnSave(user.id, wId)
-          const newBadges = await detectBadgesOnSave(user.id)
+          const newBadges = await detectBadgesOnSave(user.id, wId)
           // Инсайт тянем только для «тихой» тренировки (ничего праздничного не
           // сработало) — detectInsightsOnSave читает лидерборд/историю, лишний раз
           // не гоняем. Выбор ЕДИНОГО события и приоритет — чистый

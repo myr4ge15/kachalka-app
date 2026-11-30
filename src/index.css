@@ -1362,6 +1362,19 @@ button.link-btn { min-height: 44px; display: inline-flex; align-items: center; j
   background: var(--surface-2);
 }
 .workout-finish-event.event-pr { background: var(--acc-soft); }
+.finish-badges {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+}
+.finish-badge-icon { font-size: 2.5rem; }
+.finish-badges h3 { margin: 4px 0; font-family: var(--font-display); }
+.finish-badges p { margin: 0; color: var(--muted); }
+.ach-badge[tabindex="-1"]:focus { outline: 2px solid var(--acc); outline-offset: 2px; }
 .workout-finish-event.event-goal,
 .workout-finish-event.event-pr { border-color: color-mix(in srgb, var(--acc) 50%, transparent); }
 .workout-finish-event-emoji {

@@ -175,6 +175,11 @@ export default function App() {
   // выбора для экспорта) — тогда FAB прячем: он там либо не нужен, либо налезает
   // на нижнюю панель («Сохранить» / бар экспорта). Хаб сообщает об этом сам.
   const [historyBusy, setHistoryBusy] = useState(false)
+  const [badgeTarget, setBadgeTarget] = useState(null)
+  function openBadge(id = null) {
+    setBadgeTarget(id)
+    goTab('achievements')
+  }
   const [monthlyBusy, setMonthlyBusy] = useState(false)
   // Список шаблонов (19.10.2026): «+» там рабочая, но спокойная, как на вложенных экранах.
   const [historyCalm, setHistoryCalm] = useState(false)
@@ -391,6 +396,7 @@ export default function App() {
                   onNewWorkout={startNewWorkout}
                   onOpenProgress={openProgressFor}
                   onOpenCalendar={openCalendarAt}
+                  onOpenBadge={openBadge}
                   onMonthlyWorkouts={(month) => openCalendarAt({ month })}
                   monthlyAutoBlocked={Boolean(welcome || whatsNew || tgAsk || pushAsk)}
                   onMonthlyBusyChange={setMonthlyBusy}
@@ -406,6 +412,7 @@ export default function App() {
                   openCalendar={calendarIntent}
                   onOpenCalendarConsumed={() => setCalendarIntent(false)}
                   onReturn={backToRhythm}
+                  onOpenBadge={openBadge}
                   onBusyChange={setHistoryBusy}
                   onNewChange={setComposingNew}
                   onCalmChange={setHistoryCalm}
@@ -445,7 +452,7 @@ export default function App() {
                   onOpenMyExercises={() => goTab('myex')}
                   onOpenCircle={() => goTab('circle')}
                   onOpenFriends={() => goTab('friends')}
-                  onOpenAchievements={() => goTab('achievements')}
+                  onOpenAchievements={() => openBadge()}
                   onOpenBody={() => goTab('body')}
                   onOpenAppearance={() => goTab('appearance')}
                   onOpenPushSettings={() => goTab('pushset')}
@@ -478,7 +485,7 @@ export default function App() {
                   edgeSwipeOn={edgeSwipeOn && route === tab} onInnerNav={setInnerNav} />
               )}
               {route === 'achievements' && (
-                <AchievementsScreen user={user} onBack={backToParent} />
+                <AchievementsScreen user={user} onBack={backToParent} targetId={badgeTarget} />
               )}
               {route === 'whatsnew' && (
                 <WhatsNewScreen onBack={backToSettings} />

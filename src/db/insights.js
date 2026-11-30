@@ -7,7 +7,8 @@
 // не нужен движку напрямую, но лидерборд для «обгона» берем из кэша), цели (meta),
 // снимок лидерборда (getCachedLeaderboard). Сеть не требуется — офлайн-доступно.
 // ============================================================================
-import { getWorkouts, getCachedUser } from './repo.js'
+import { getWorkouts, getCachedUser, getBadges } from './repo.js'
+import { homeBadgeHint } from '../lib/badges.js'
 import { getMeta, setMeta } from './local.js'
 import { getCachedLeaderboard } from './leaderboard.js'
 import { readGoals } from './notifications.js'
@@ -42,13 +43,16 @@ export async function mySex(userId) {
 }
 
 export async function getHomeData(userId, { max = 3 } = {}) {
-  const [workouts, leaderboard, goals, sex] = await Promise.all([
+  const [workouts, leaderboard, goals, sex, badges] = await Promise.all([
     getWorkouts(userId),
     safeLeaderboard(),
     readGoals(userId),
     mySex(userId),
+    getBadges(userId),
   ])
+  const hint = homeBadgeHint(workouts, badges)
   return {
+    badgeHint: hint && !await getMeta(badgeHintKey(userId, hint.id)) ? hint : null,
     sex,
     monthlyDismissed: await getMeta(`monthly_dismissed_${userId}`),
     monthlyOpened: await getMeta(`monthly_opened_${userId}`),
@@ -62,6 +66,11 @@ export async function getHomeData(userId, { max = 3 } = {}) {
       imbalanceSub: submuscleImbalance(workouts),
     },
   }
+}
+
+const badgeHintKey = (userId, id) => `badge_hint_seen_${userId}_${id}`
+export function markBadgeHintSeen(userId, id) {
+  return setMeta(badgeHintKey(userId, id), true)
 }
 
 // Инсайты именно этой (только что сохраненной) тренировки — для тоста после

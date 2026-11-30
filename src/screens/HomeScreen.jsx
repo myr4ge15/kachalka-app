@@ -3,7 +3,7 @@ import Chevron from '../components/ui/Chevron.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmtHomeTitle } from '../lib/dates.js'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { getHomeData, dismissMonthlySummary, markMonthlySummaryOpened } from '../db/insights.js'
+import { getHomeData, dismissMonthlySummary, markMonthlySummaryOpened, markBadgeHintSeen } from '../db/insights.js'
 import { getWorkouts } from '../db/repo.js'
 import { fmtDaysAgo } from '../lib/homeSummary.js'
 import { fmtTonnage } from '../lib/profileStats.js'
@@ -127,7 +127,7 @@ const HOME_EMPTY_ITEMS = [
   { e: '🏆', t: 'Рекорды и выводы по твоим тренировкам' },
 ]
 
-export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgress, onOpenCalendar, onMonthlyWorkouts, monthlyAutoBlocked = false, onMonthlyBusyChange, focusRhythm = false, onFocusRhythmConsumed }) {
+export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgress, onOpenBadge, onOpenCalendar, onMonthlyWorkouts, monthlyAutoBlocked = false, onMonthlyBusyChange, focusRhythm = false, onFocusRhythmConsumed }) {
   const [monthlyOpen, setMonthlyOpen] = useState(false)
   const [monthlyHidden, setMonthlyHidden] = useState(null)
   const [monthlyError, setMonthlyError] = useState(false)
@@ -276,12 +276,12 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
         </div>
       </div>
 
-      {summary.progress?.total > 0 && (
+      {(summary.progress?.total > 0 || home.badgeHint) && (
         <div className="menu-group home-exercise-progress" ref={progressRef}>
-          <MenuRow icon="trend" kind="expand" open={progressOpen} onClick={() => setProgressOpen((open) => !open)}
+          {summary.progress?.total > 0 && <MenuRow icon="trend" kind="expand" open={progressOpen} onClick={() => setProgressOpen((open) => !open)}
             title={`Прогресс в ${summary.progress.improved.length} из ${summary.progress.total} упр.`}
-            sub="Лучший рабочий подход за каждый период" />
-          {progressOpen && (summary.progress.improved.length > 0 ? (
+            sub="Лучший рабочий подход за каждый период" />}
+          {summary.progress?.total > 0 && progressOpen && (summary.progress.improved.length > 0 ? (
             <div className="home-exercise-progress-content">
               <table className="home-exercise-progress-table">
                 <thead><tr>
@@ -303,6 +303,11 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
               </table>
             </div>
           ) : <p className="home-exercise-progress-content muted">Лучшие результаты пока не выросли.</p>)}
+          {home.badgeHint && <MenuRow icon="trophy" title={`До значка «${home.badgeHint.name}»`}
+            sub={home.badgeHint.step} onClick={() => {
+              markBadgeHintSeen(user.id, home.badgeHint.id).catch(() => {})
+              onOpenBadge?.(home.badgeHint.id)
+            }} />}
         </div>
       )}
 

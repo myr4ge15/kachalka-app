@@ -11,6 +11,18 @@ const workout = {
 }
 
 describe('WorkoutFinishSheet', () => {
+  it('показывает все новые значки вместе с рекордом и открывает коллекцию', () => {
+    const open = vi.fn()
+    render(<WorkoutFinishSheet workout={{ entries: [] }} onDone={() => {}} onOpenBadge={open}
+      events={[{ kind: 'pr', title: 'Новый рекорд!' }, { kind: 'badge', title: 'Новые достижения!', awards: [
+        { id: 'plus_one', name: 'Плюс один', icon: '🧱' }, { id: 'encore', name: 'На бис', icon: '🎯' },
+      ] }]} />)
+    expect(screen.getByText('Новый рекорд!')).toBeVisible()
+    expect(screen.getByText('На бис')).toBeVisible()
+    expect(screen.getByText('Плюс один')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Все достижения' }))
+    expect(open).toHaveBeenCalledWith('plus_one')
+  })
   it('поясняет, какие подходы вошли в тоннаж, и раскрывает номера блоков', () => {
     const entries = [{ exercise: { name: 'Жим' }, sets: [{ weight: 40, reps: 10 }] },
       { exercise: { name: 'Тяга' }, sets: [{ weight: 0, reps: 12, load_input: { unit: 'block', value: 7 } }] }]

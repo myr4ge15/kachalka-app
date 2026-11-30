@@ -32,7 +32,7 @@ describe('getBadgesView', () => {
     const view = await getBadgesView(userId)
     expect(view.total).toBe(BADGES.length)
     expect(view.earnedCount).toBe(0)
-    expect(view.cats).toHaveLength(4)
+    expect(view.cats).toHaveLength(5)
     expect(view.values.count).toBe(0)
     expect(view.next).toBeTruthy() // ближайшая незакрытая веха есть
   })
@@ -63,6 +63,17 @@ describe('backfillBadges', () => {
 })
 
 describe('detectBadgesOnSave', () => {
+  it('при обновлении приложения прежние личные достижения размечаются тихо', async () => {
+    await wk(userId, '2026-02-01')
+    await saveWorkout({ user_id: userId, performed_at: '2026-02-02', entries: [
+      { exercise: bench, sets: [{ weight: 100, reps: 6 }] },
+    ] })
+    await updateSyncedMeta(userId, 'badges', () => ({ reg_1: { at: '2026-02-01' } }))
+    await wk(userId, '2026-02-03')
+    const fresh = await detectBadgesOnSave(userId, 'latest')
+    expect(fresh.some(def => def.id === 'plus_one')).toBe(false)
+    expect((await getBadges(userId)).plus_one).toMatchObject({ backfilled: true, name: bench.name })
+  })
   it('первый проход (пустая meta) — бэкфилл без тоста: пусто, но дата проставлена', async () => {
     await wk(userId)
     const toasts = await detectBadgesOnSave(userId)
