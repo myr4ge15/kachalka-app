@@ -57,6 +57,23 @@ async function accessToken() {
   }
 }
 
+// Бета. RLS допускает к чтению только админа, решение RPC сверяет с версией карточки.
+export async function adminExerciseReviews() {
+  const { data, error } = await withTimeout(supabase.from('exercise_ai_reviews')
+    .select('exercise_id,revision,status,card,result').in('status', ['suggest', 'unclear'])
+    .order('due_at').order('exercise_id').limit(30))
+  if (error) throw new AdminError(humanRpc(error.message))
+  return data
+}
+
+export async function adminResolveExerciseReview(review, apply) {
+  const { data, error } = await withTimeout(supabase.rpc('admin_resolve_exercise_ai', {
+    p_id: review.exercise_id, p_revision: review.revision, p_apply: apply,
+  }))
+  if (error) throw new AdminError(humanRpc(error.message))
+  return data
+}
+
 // ----------------------------- Пользователи --------------------------------
 
 // Список пользователей для админки (id, name, role, created_at). RPC с гейтом.

@@ -15,6 +15,8 @@ import { useRevealFocus } from '../../hooks/useRevealFocus.js'
 import NavLayers from '../ui/NavLayers.jsx'
 import BackButton from '../ui/BackButton.jsx'
 import Icon from '../ui/Icon.jsx'
+import ExerciseReviews from './ExerciseReviews.jsx'
+import { IS_BETA } from '../../lib/appVersion.js'
 
 // Упражнение — отдельным экраном поверх справочника (NavLayers, 23.10.2026, замечание владельца: форма
 // «разворотом на полстраницы»). head — шапка раздела от Админки (назад в меню); onDeepChange(bool) — открыто
@@ -118,6 +120,7 @@ export default function ExercisesSection({ exercises, userId, online, errMsg, he
     <div className="screen admin">
     {head}
     <section className="sec">
+      {IS_BETA && online && <ExerciseReviews key={userId} />}
       <ExerciseCatalog list={live} userId={userId} admin online={online} onEdit={setEditing} onToggleHidden={toggleHidden} />
 
       {mergedCount > 0 && (

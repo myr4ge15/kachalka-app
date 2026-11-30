@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const rpc = vi.fn()
 const getSession = vi.fn(async () => ({ data: { session: { access_token: 'tok' } } }))
-vi.mock('../db/supabase.js', () => ({ supabase: { rpc: (...a) => rpc(...a), auth: { getSession: () => getSession() } } }))
+const from = vi.fn()
+vi.mock('../db/supabase.js', () => ({ supabase: { rpc: (...a) => rpc(...a), from: (...a) => from(...a), auth: { getSession: () => getSession() } } }))
 const exercisesInCache = []
 vi.mock('../db/local.js', () => ({
   db: { exercises: { filter: (fn) => ({ toArray: async () => exercisesInCache.filter(fn) }) } },
@@ -26,6 +27,20 @@ function reply(status, body) {
 
 beforeEach(() => { exercisesInCache.length = 0; vi.stubGlobal('fetch', vi.fn()) })
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals() })
+
+it('читает спорные проверки мышц и передаёт в решение только ID, ревизию и выбор', async () => {
+  const query = { select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValueOnce({ data: [] }).mockReturnValueOnce(err('offline')) }
+  from.mockReturnValue(query)
+  expect(await admin.adminExerciseReviews()).toEqual([])
+  expect(query.in).toHaveBeenCalledWith('status', ['suggest', 'unclear'])
+  await expect(admin.adminExerciseReviews()).rejects.toThrow()
+  const review = { exercise_id: 'ex', revision: 'r' }
+  rpc.mockReturnValueOnce(ok(false)).mockReturnValueOnce(err('forbidden'))
+  expect(await admin.adminResolveExerciseReview(review, true)).toBe(false)
+  expect(rpc).toHaveBeenCalledWith('admin_resolve_exercise_ai', { p_id: 'ex', p_revision: 'r', p_apply: true })
+  await expect(admin.adminResolveExerciseReview(review, false)).rejects.toThrow()
+})
 
 describe('участники (RPC)', () => {
   it('список: нормализует поля, пол/порядок по умолчанию null', async () => {

@@ -7,6 +7,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ExercisesSection from './ExercisesSection.jsx'
 import { adminMergeExercise } from '../../lib/admin.js'
+const build = vi.hoisted(() => ({ IS_BETA: false }))
+vi.mock('../../lib/appVersion.js', () => build)
 
 vi.mock('../../lib/admin.js', () => ({ adminUpdateExercise: vi.fn(), adminMergeExercise: vi.fn(async () => true) }))
 vi.mock('../ui/Toast.jsx', () => ({ showToast: vi.fn() }))
@@ -22,6 +24,20 @@ const EX = [
 const optionValues = (select) => within(select).getAllByRole('option').map((o) => o.value).filter(Boolean)
 
 describe('ExercisesSection — слитые дубли', () => {
+  it('проверка мышц доступна только онлайн в бете', () => {
+    const props = { exercises: [], userId: 'adm', errMsg: String }
+    const { rerender } = render(<ExercisesSection {...props} online />)
+    expect(screen.queryByText('Проверка мышц')).toBeNull()
+    try {
+      build.IS_BETA = true
+      rerender(<ExercisesSection {...props} online={false} />)
+      expect(screen.queryByText('Проверка мышц')).toBeNull()
+      rerender(<ExercisesSection {...props} online />)
+      expect(screen.getByText('Проверка мышц')).toBeVisible()
+    } finally {
+      build.IS_BETA = false
+    }
+  })
   it('алиасов нет в списке, есть сводка «Слито дублей»', () => {
     render(<ExercisesSection exercises={EX} userId="adm" online errMsg={String} />)
     expect(screen.getAllByText('Тяга верхнего блока', { selector: '.picker-item > span:first-child' })).toHaveLength(1)
