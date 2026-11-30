@@ -17,7 +17,7 @@ name: Tests
 # Отрицания работают только в `paths` (не в paths-ignore); побеждает последнее совпадение.
 on:
   push:
-    branches: [main]
+    branches: [main, codex/e2e-worker-benchmark]
     paths: ['**', '!**.md', '!docs/**', 'docs/quick-start.md']
   pull_request:
   workflow_call:
@@ -101,6 +101,17 @@ jobs:
   # Образ Playwright: Chromium и системные библиотеки уже внутри (v6.3.3).
   # Версия = @playwright/test из package-lock.json — единственное место, где она записана.
   e2e:
+    name: e2e (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: workers-2, args: '--workers=2', pwa: '1' }
+          - { variant: workers-3, args: '--workers=3', pwa: '1' }
+          - { variant: workers-4, args: '--workers=4', pwa: '1' }
+          - { variant: chromium-1, args: '--project=chromium --shard=1/2 --workers=2', pwa: '' }
+          - { variant: chromium-2, args: '--project=chromium --shard=2/2 --workers=2', pwa: '' }
+          - { variant: pwa, args: '--project=pwa --workers=1', pwa: '1' }
     runs-on: ubuntu-24.04  # закреплено 15.10.2026: ubuntu-latest с 19.10 → Ubuntu 26 (runner-images#14748)
     timeout-minutes: 20
     container:
@@ -119,20 +130,21 @@ jobs:
         run: node -e "const v=require('./node_modules/@playwright/test/package.json').version; if (v !== '1.63.0') { console.error('Образ Playwright 1.63.0, а пакет ' + v + ' — обнови image в test.yml'); process.exit(1) }"
 
       - name: Smoke build
+        if: matrix.pwa == '1'
         run: npx vite build
 
       # Сети тесту не нужно (офлайн-ветка входа), ключи Supabase подставляет
       # playwright.config.js — секреты в CI не требуются.
       - name: Smoke e2e (Playwright)
         env:
-          E2E_PWA: '1'
-        run: npm run test:e2e
+          E2E_PWA: ${{ matrix.pwa }}
+        run: npm run test:e2e -- ${{ matrix.args }} --fail-on-flaky-tests
 
       - name: Upload e2e report
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 (Node 24; v5 был на Node 20)
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.variant }}
           path: playwright-report/
           retention-days: 7
 
