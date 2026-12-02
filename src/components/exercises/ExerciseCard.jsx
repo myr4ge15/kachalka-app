@@ -63,7 +63,7 @@ export default function ExerciseCard({
   // (v7.2.0; «−» степпера уходит ниже 0). У «На время» (23.10.2026, изометрия) — необязательный «кг» снаряда.
   const extra = hasExtraWeight(metric)
   const load = hasLoadWeight(metric)
-  const count = !hasWeightField(metric)
+  const count = !hasWeightField(metric, entry.exercise, entry.sets)
   // Дистанция (v6.12.0): столбцы «км» и «мин:сек»; темп считаем по ходу ввода.
   const isDistance = metric === 'distance'
   const isTime = metric === 'time' || isDistance

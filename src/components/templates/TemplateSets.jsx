@@ -2,7 +2,7 @@ import { loadUnit, loadValue, withLoad, loadLimit } from '../../lib/setLoad.js'
 import { sk } from '../../lib/progressionCard.js'
 import HoldButton from '../ui/HoldButton.jsx'
 import { setStep, steppedSetValue } from '../../lib/setLimits.js'
-import { fmtNum, hasWeightField, normMetric } from '../../lib/metric.js'
+import { fmtNum, normMetric } from '../../lib/metric.js'
 import TimeInput from '../ui/TimeInput.jsx'
 import { useSelectOnFocus } from '../../hooks/useSelectOnFocus.js'
 import './TemplateSets.css'
@@ -13,10 +13,9 @@ import Icon from '../ui/Icon.jsx'
 // .stepper, .set-rm, .set-add), что у ExerciseCard. Перестановки подходов ↑/↓ больше нет:
 // три кнопки под каждым подходом и делали карточку громоздкой; порядок — порядок добавления.
 // Управляемый редактор: каждое изменение возвращает новый список подходов.
-export default function TemplateSets({ metric, sets, onChange }) {
+export default function TemplateSets({ metric, sets, hasWeight = true, onChange }) {
   const m = normMetric(metric)
   const isTime = m === 'time' || m === 'distance'
-  const hasWeight = hasWeightField(m)
   function update(index, field, value) {
     onChange(sets.map((s, i) => i !== index ? s : field === 'weight' ? withLoad(s, loadUnit(s), value) : { ...s, [field]: value }))
   }

@@ -13,7 +13,7 @@
 import { getWorkouts, getBadges } from './repo.js'
 import { updateSyncedMeta } from './userMeta.js'
 import { nowIso } from './local.js'
-import { personalBadgeHistory } from '../lib/personalBadges.js'
+import { eligibleBadgeMap, personalBadgeHistory } from '../lib/personalBadges.js'
 import {
   BADGES,
   BADGE_CATS,
@@ -40,7 +40,7 @@ export async function getBadgesView(userId) {
       // Получен = закрыт сейчас ИЛИ уже отмечен в meta (необратимость).
       const done = progress.done || !!rec
       const exerciseName = rec?.name ?? personal.earned[def.id]?.name ??
-        (def.id === 'signature' ? personal.leader?.name : null)
+        (def.id === 'signature_weeks' ? personal.leader?.name : null)
       return { def, done, at: rec?.at ?? null, backfilled: !!rec?.backfilled, progress, exerciseName }
     })
     return {
@@ -82,7 +82,7 @@ export async function backfillBadges(userId) {
   const dates = badgeEarnedDates(workouts, personal)
   const now = nowIso()
   await updateSyncedMeta(userId, 'badges', (cur) => {
-    const earnedMap = asBadgeMap(cur)
+    const earnedMap = eligibleBadgeMap(cur)
     const next = { ...earnedMap }
     let changed = false
     for (const def of BADGES) {
@@ -93,11 +93,6 @@ export async function backfillBadges(userId) {
     }
     return changed ? next : cur // без изменений — не пишем и не ставим dirty
   })
-}
-
-// Сырое значение badges_ из meta → карта (как repo.getBadges).
-function asBadgeMap(v) {
-  return v && typeof v === 'object' ? v : {}
 }
 
 // Новые бейджи, закрытые ИМЕННО этим сохранением (для тоста после тренировки).
@@ -115,7 +110,7 @@ export async function detectBadgesOnSave(userId, workoutId) {
   let newlyEarned = []
   let firstPass = false
   await updateSyncedMeta(userId, 'badges', (cur) => {
-    const earnedMap = asBadgeMap(cur)
+    const earnedMap = eligibleBadgeMap(cur)
     firstPass = Object.keys(earnedMap).length === 0
     newlyEarned = evaluateBadges(values, earnedMap).newlyEarned
     if (!newlyEarned.length) return cur

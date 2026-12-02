@@ -20,6 +20,8 @@
 // Легаси-записи без metric читаются как undefined → трактуются как 'weight'.
 // ============================================================================
 
+import { majorOf } from './muscles.js'
+
 const ALLOWED = ['weight', 'reps', 'time', 'distance']
 
 // Нормализовать произвольное значение в допустимую метрику. Все неизвестное
@@ -53,7 +55,12 @@ export const hasExtraWeight = (metric) => normMetric(metric) === 'reps'
 export const hasLoadWeight = (metric) => normMetric(metric) === 'time'
 
 // У повтора и времени вес необязателен, у дистанции в этом поле километры.
-export const hasWeightField = (metric) => !isCountMetric(metric) || hasExtraWeight(metric) || hasLoadWeight(metric)
+export function hasWeightField(metric, exercise, sets) {
+  const group = majorOf(exercise?.submuscle) ?? exercise?.muscle_group
+  if (normMetric(metric) !== 'time' || group !== 'кардио') return true
+  // Уже записанное отягощение остается доступно для просмотра и правки.
+  return Boolean(sets?.some(set => Number(set.weight) > 0))
+}
 
 // Число для показа — с десятичной ТОЧКОЙ: 62.5 → «62.5». С аудита 16.10 до 27.10.2026 была запятая;
 // владелец вернул точку (fb_92319634): так вес пишут в зале и на блинах, и так же он вводится.

@@ -16,6 +16,7 @@
 //     ]
 //   }
 // ============================================================================
+import { eligibleBadgeMap } from '../lib/personalBadges.js'
 import { cleanTemplatePlan } from '../lib/templatePlan.js'
 import { db, loginDb, newId, nowIso, getMeta } from './local.js'
 import { writeSyncedMeta, updateSyncedMeta } from './userMeta.js'
@@ -433,8 +434,7 @@ export async function setWorkoutFeels(userId, workoutId, performedAt, feels) {
 export const badgesKey = (userId) => `badges_${userId}`
 
 export async function getBadges(userId) {
-  const v = await getMeta(badgesKey(userId))
-  return v && typeof v === 'object' ? v : {}
+  return eligibleBadgeMap(await getMeta(badgesKey(userId)))
 }
 
 export async function writeBadges(userId, map) {

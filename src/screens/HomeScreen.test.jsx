@@ -53,12 +53,12 @@ describe('HomeScreen', () => {
   it('открывает конкретный значок из подсказки и запоминает просмотр', () => {
     const openBadge = vi.fn()
     vi.mocked(useLiveQuery).mockReturnValue({ ...readyHome,
-      badgeHint: { id: 'signature', name: 'Коронный номер', step: 'Повтори упражнение ещё в одну неделю' },
+      badgeHint: { id: 'signature_weeks', name: 'Коронный номер', step: 'Повтори упражнение ещё в одну неделю' },
     })
     render(<HomeScreen user={user} onOpenBadge={openBadge} monthlyAutoBlocked />)
     fireEvent.click(screen.getByRole('button', { name: /До значка «Коронный номер»/ }))
-    expect(openBadge).toHaveBeenCalledWith('signature')
-    expect(markBadgeHintSeen).toHaveBeenCalledWith(user.id, 'signature')
+    expect(openBadge).toHaveBeenCalledWith('signature_weeks')
+    expect(markBadgeHintSeen).toHaveBeenCalledWith(user.id, 'signature_weeks')
   })
   it('раскрывает сравнение лучших подходов на Главной', () => {
     const openProgress = vi.fn()

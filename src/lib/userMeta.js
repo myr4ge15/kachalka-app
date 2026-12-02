@@ -32,6 +32,7 @@
 // ============================================================================
 import { cmpIsoAsc } from './cmp.js'
 import { mergeRpe } from './rpe.js'
+import { eligibleBadgeMap } from './personalBadges.js'
 import { mergeBody } from './body.js'
 
 // Синкаемые ключи. Значение — «род» ключа: локальный ключ в Dexie-meta это
@@ -68,8 +69,8 @@ export function sameMetaValue(a, b) {
 // колокольчике) остается true, только если ОБЕ стороны считают веху исторической:
 // «живое» получение важнее и не должно тихо превращаться в backfill.
 function mergeBadges(local, remote) {
-  const a = local && typeof local === 'object' ? local : {}
-  const b = remote && typeof remote === 'object' ? remote : {}
+  const a = eligibleBadgeMap(local)
+  const b = eligibleBadgeMap(remote)
   const out = {}
   for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
     const x = a[id]

@@ -65,6 +65,20 @@ function renderCard(entry, cbOver = {}, propOver = {}) {
 }
 
 describe('ExerciseCard — рендер', () => {
+  it('степпер показывает длительность, а старый подход с отягощением позволяет исправить', () => {
+    const exercise = { id: 'stairs', name: 'Степпер', metric: 'time', muscle_group: 'кардио' }
+    const entry = { exercise, sets: [{ weight: 0, reps: 1200 }] }
+    const card = renderCard(entry)
+    expect(screen.getByText('мин:сек')).toBeVisible()
+    expect(screen.queryByText('кг')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Время, подход 1'), { target: { value: '21:00' } })
+    expect(card.cbs.onUpdateSet).toHaveBeenCalledWith(0, 0, 'reps', 1260)
+    fireEvent.click(screen.getByRole('button', { name: 'Больше время' }))
+    expect(card.cbs.onStep).toHaveBeenCalledWith(0, 0, 'reps', expect.any(Number))
+    card.unmount()
+    renderCard({ ...entry, sets: [{ weight: 5, reps: 1200 }] })
+    expect(screen.getByLabelText('Вес снаряда, подход 1')).toHaveValue('5')
+  })
   it.each([['lb', '137.8'], ['block', '62.5']])('сохраняет рекомендацию при вводе в %s', (unit, expected) => {
     const { container } = renderCard({ ...weightEntry(), inputUnit: unit, prog: prog({ applied: true }) })
     expect(container.querySelector('.ap-rec')).toHaveTextContent(expected)

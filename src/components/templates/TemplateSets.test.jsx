@@ -16,6 +16,14 @@ it('для дистанции показывает километры и мен�
   expect(onChange).toHaveBeenLastCalledWith([{ _k: 'a', weight: 1.5, reps: 75 }])
 })
 
+it('в шаблоне кардио на время остается одна колонка', () => {
+  const onChange = vi.fn()
+  render(<TemplateSets metric="time" hasWeight={false} sets={[{ _k: 'a', weight: 0, reps: 1200 }]} onChange={onChange} />)
+  expect(screen.queryByLabelText('Вес или дистанция подхода 1')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Больше время, подход 1' }))
+  expect(onChange.mock.lastCall[0][0].reps).toBeGreaterThan(1200)
+})
+
 it('старый подход без веса использует шаг обычного веса', () => {
   const onChange = vi.fn()
   render(<TemplateSets sets={[{ _k: 'a', reps: 8 }]} onChange={onChange} />)

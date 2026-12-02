@@ -83,6 +83,11 @@ describe('mergeMetaValue: notif_seen_at', () => {
 })
 
 describe('mergeMetaValue: badges', () => {
+  it('ранний бэкфилл с другого устройства не перетирает заново полученный значок', () => {
+    const old = { plus_one: { at: '2026-05-01' }, signature: { at: '2027-02-01' }, reg_1: { at: '2026-04-01' } }
+    const valid = { plus_one: { at: '2026-12-02', backfilled: false }, signature_weeks: { at: '2027-02-02' } }
+    expect(mergeMetaValue({ kind: 'badges', local: valid, remote: old })).toEqual({ ...valid, reg_1: old.reg_1 })
+  })
   const merge = (local, remote) => mergeMetaValue({ kind: 'badges', local, remote })
 
   it('объединяет вехи с обоих устройств', () => {

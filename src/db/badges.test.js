@@ -63,16 +63,23 @@ describe('backfillBadges', () => {
 })
 
 describe('detectBadgesOnSave', () => {
-  it('при обновлении приложения прежние личные достижения размечаются тихо', async () => {
+  it('старая личная награда скрыта и зарабатывается новой тренировкой', async () => {
     await wk(userId, '2026-02-01')
     await saveWorkout({ user_id: userId, performed_at: '2026-02-02', entries: [
       { exercise: bench, sets: [{ weight: 100, reps: 6 }] },
     ] })
-    await updateSyncedMeta(userId, 'badges', () => ({ reg_1: { at: '2026-02-01' } }))
+    await updateSyncedMeta(userId, 'badges', () => ({ reg_1: { at: '2026-02-01' }, plus_one: { at: '2026-02-02', backfilled: true } }))
     await wk(userId, '2026-02-03')
     const fresh = await detectBadgesOnSave(userId, 'latest')
     expect(fresh.some(def => def.id === 'plus_one')).toBe(false)
-    expect((await getBadges(userId)).plus_one).toMatchObject({ backfilled: true, name: bench.name })
+    expect((await getBadgesView(userId)).cats.find(c => c.cat === 'personal').earnedCount).toBe(0)
+    await backfillBadges(userId)
+    expect((await getBadges(userId)).plus_one).toBeUndefined()
+    const id = await saveWorkout({ user_id: userId, performed_at: '2026-12-01', entries: [
+      { exercise: bench, sets: [{ weight: 100, reps: 7 }] },
+    ] })
+    expect((await detectBadgesOnSave(userId, id)).map(def => def.id)).toContain('plus_one')
+    expect((await getBadges(userId)).plus_one).toMatchObject({ backfilled: false, name: bench.name })
   })
   it('первый проход (пустая meta) — бэкфилл без тоста: пусто, но дата проставлена', async () => {
     await wk(userId)

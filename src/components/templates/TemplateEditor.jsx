@@ -357,6 +357,7 @@ export default function TemplateEditor({ user, templateId, onBack, backGuardRef 
           <div className="phase-sort-list" ref={sortRef}>
           {items.map((it, idx) => {
             const metric = exerciseMetric(it.exercise)
+            const hasWeight = hasWeightField(metric, it.exercise, it.set_plan)
             // Карточка — как упражнение в тренировке (fb_58cbb46a): действия в заголовке,
             // под ним подходы со степперами. ☰ — ручка перестановки упражнений.
             return (
@@ -365,7 +366,7 @@ export default function TemplateEditor({ user, templateId, onBack, backGuardRef 
             <div
               ref={expandedId === it.exercise.id ? expandedRef : added?.id === it.exercise.id ? addedRef : undefined}
               data-tpl-id={it.exercise.id}
-              className={'card exercise-card tpl-ex' + (hasWeightField(metric) ? '' : ' count')}
+              className={'card exercise-card tpl-ex' + (hasWeight ? '' : ' count')}
             >
               <div className="exercise-head">
                 <span className="tpl-ex-title">
@@ -395,7 +396,7 @@ export default function TemplateEditor({ user, templateId, onBack, backGuardRef 
                   </MoreMenu>
                 </span>
               </div>
-              {expandedId === it.exercise.id && <TemplateSets metric={metric} sets={it.set_plan}
+              {expandedId === it.exercise.id && <TemplateSets metric={metric} hasWeight={hasWeight} sets={it.set_plan}
                 onChange={(plan) => updateTarget(idx, 'set_plan', plan)} />}
             </div>
             </Fragment>

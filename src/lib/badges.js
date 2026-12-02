@@ -77,7 +77,7 @@ export function currentValues(workouts, now = new Date(), personal = personalBad
   const list = workouts ?? []
   return {
     ...Object.fromEntries(Object.keys(personal.earned).map(id => [id, 1])),
-    signature: personal.leader?.count ?? 0,
+    signature_weeks: personal.leader?.count ?? 0,
     count: list.length,
     streakWeeks: currentStreak(list, now), // текущая — для справки/подписи
     maxStreakWeeks: maxStreakWeeks(list), // драйвер бейджей серий
@@ -230,7 +230,7 @@ export function homeBadgeHint(workouts, earnedMap = {}, now = new Date()) {
       value = streak
       step = week === weekIndexOf(now) ? 'Запиши тренировку на следующей неделе' : 'Запиши тренировку на этой неделе'
       advanced = firstOfWeek
-    } else if (def.id === 'signature') {
+    } else if (def.id === 'signature_weeks') {
       value = personal.leader?.count
       step = 'Повтори упражнение ещё в одну неделю'
       advanced = personal.leader?.workoutId === latest.id
