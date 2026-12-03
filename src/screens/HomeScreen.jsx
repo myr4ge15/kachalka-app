@@ -205,7 +205,7 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
           Запиши ее прямо в зале — после нее здесь появятся:
         </EmptyHint>
         <button className="btn primary home-cta" onClick={() => onNewWorkout?.()}>
-          + Записать тренировку
+          {user?.emailLogin ? 'Записать первую тренировку' : '+ Записать тренировку'}
         </button>
       </div>
     )

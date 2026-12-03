@@ -58,3 +58,58 @@ test('сервер лежит, PIN неверный — кэш тоже не п�
   await expect(page.getByText('Неверный PIN')).toBeVisible()
   await expect(tabbar(page)).toHaveCount(0)
 })
+
+test('почтовая регистрация на бете открывает пустой журнал', async ({ page, context }) => {
+  test.skip(process.env.VITE_BETA !== '1', 'Форма пока доступна в бета-сборке')
+  const authId = '11111111-1111-4111-8111-111111111111'
+  const profileId = '22222222-2222-4222-8222-222222222222'
+  const email = 'member@example.test'
+  const calls = []
+  function session(appMetadata) {
+    const expiresAt = Math.round(Date.now() / 1000) + 3600
+    const claims = Buffer.from(JSON.stringify({ sub: authId, exp: expiresAt, app_metadata: appMetadata })).toString('base64url')
+    return {
+      access_token: 'eyJhbGciOiJIUzI1NiJ9.' + claims + '.signature',
+      refresh_token: 'synthetic-refresh',
+      expires_at: expiresAt,
+      expires_in: 3600,
+      token_type: 'bearer',
+      user: { id: authId, aud: 'authenticated', email, app_metadata: appMetadata, user_metadata: {} },
+    }
+  }
+  await context.route(/supabase\.co/, (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'OPTIONS') return fulfillJson(route, {})
+    if (path === '/auth/v1/otp') {
+      calls.push(['otp', request.postDataJSON().create_user])
+      return fulfillJson(route, {})
+    }
+    if (path === '/auth/v1/verify') {
+      calls.push(['verify', request.postDataJSON().token])
+      return fulfillJson(route, session({}))
+    }
+    if (path === '/functions/v1/auth-email-profile') {
+      const { name } = request.postDataJSON()
+      calls.push(['profile', name ?? null])
+      return fulfillJson(route, name ? { status: 'ready', profile_id: profileId, refresh_required: true } : { status: 'needs_name' })
+    }
+    if (path === '/auth/v1/token') {
+      calls.push(['refresh'])
+      return fulfillJson(route, session({ app_user_id: profileId, session_epoch: 1 }))
+    }
+    if (path === '/rest/v1/rpc/app_uid') return fulfillJson(route, profileId)
+    if (path === '/rest/v1/users') return fulfillJson(route, { id: profileId, name: 'Женя', role: 'member' })
+    return fulfillJson(route, [])
+  })
+  await page.goto(APP)
+  await page.getByRole('button', { name: 'Создать аккаунт' }).click()
+  await page.getByLabel('Электронная почта').fill(email)
+  await page.getByRole('button', { name: 'Отправить код' }).click()
+  await page.getByLabel('Код из письма').fill('01234567')
+  await page.getByRole('button', { name: 'Подтвердить код' }).click()
+  await page.getByLabel('Имя в журнале').fill('Женя')
+  await page.getByRole('button', { name: 'Создать профиль' }).click()
+  await expect(page.getByRole('button', { name: 'Записать первую тренировку' })).toBeVisible()
+  expect(calls).toEqual([['otp', true], ['verify', '01234567'], ['profile', null], ['profile', 'Женя'], ['refresh']])
+})

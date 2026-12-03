@@ -4,9 +4,9 @@ import { supabase } from '../db/supabase.js'
 import { logout as authLogout, getCachedProfile } from '../lib/auth.js'
 import { releasePushOnLogout, reconcilePushOwner } from '../db/push.js'
 import { resetPresence } from '../db/presence.js'
-import { getCachedUser } from '../db/repo.js'
+import { getCachedUser, setCachedName } from '../db/repo.js'
 import { openUserDb, closeUserDb } from '../db/local.js'
-import { readStoredUserId, hydrateProfile } from '../lib/sessionProfile.js'
+import { readStoredUserId, hydrateProfile, isStoredEmailLogin } from '../lib/sessionProfile.js'
 import { markAppReady } from '../lib/splash.js'
 import { storageGet, storageSet, storageRemove } from '../lib/safeStorage.js'
 
@@ -17,17 +17,21 @@ import { storageGet, storageSet, storageRemove } from '../lib/safeStorage.js'
 // onLoggedIn() — после входа с экрана входа/приглашения (App переключает на Главную).
 // Возвращает { user, handleLogin, handleRenamed, handleLogout }.
 
-// В localStorage держим ТОЛЬКО id вошедшего (не имя/роль): на общих телефонах
+// В localStorage держим id вошедшего и признак почтовой сессии: на общих телефонах
 // профиль лежал открыто и читался через devtools. Имя/роль восстанавливаем из
 // loginDb (ростер + офлайн-кэш PIN, см. handleLogin/restore). id переживает
 // перезапуск, как и сессия Supabase Auth (persistSession); PIN спрашивается
 // заново лишь когда refresh-токен умрет (~7 дней) или после logout.
 export const SESSION_KEY = 'gym_app_user'
 
+function storeSession(id, emailLogin) {
+  storageSet('localStorage', SESSION_KEY, JSON.stringify(emailLogin ? { id, emailLogin: true } : { id }))
+}
+
 export function useSession(onLoggedIn) {
   const [user, setUser] = useState(null)
 
-  // Восстановление профиля после перезапуска. В localStorage лежит только id;
+  // Восстановление профиля после перезапуска. В localStorage лежит тонкая запись;
   // имя берем из ростера (loginDb.users, свежий после pull), роль — из офлайн-
   // кэша PIN (в ростер роль не отдается). Работает офлайн (оба источника
   // локальные). Персональную базу открываем ДО setUser, иначе экраны/синк
@@ -36,13 +40,15 @@ export function useSession(onLoggedIn) {
   // Готовность для сплэша (markAppReady) — по итогу восстановления: без этого
   // сплэш снимался по таймеру и мельком показывал экран входа, пока база открывалась.
   useEffect(() => {
-    const id = readStoredUserId(storageGet('localStorage', SESSION_KEY))
+    const stored = storageGet('localStorage', SESSION_KEY)
+    const id = readStoredUserId(stored)
     if (!id) { markAppReady(); return }
+    const emailLogin = isStoredEmailLogin(stored)
     ;(async () => {
       const [roster, cache] = await Promise.all([getCachedUser(id), getCachedProfile(id)])
       await openUserDb(id)
-      storageSet('localStorage', SESSION_KEY, JSON.stringify({ id }))
-      setUser(hydrateProfile(id, roster, cache))
+      storeSession(id, emailLogin)
+      setUser(hydrateProfile(id, roster, cache, emailLogin))
     })()
       // Не глушим молча: человек окажется на экране входа, и без следа в консоли
       // такие случаи (напр. не открылась персональная база) не разобрать.
@@ -84,8 +90,9 @@ export function useSession(onLoggedIn) {
     // у каждого своя физическая IndexedDB, чужое в принципе не видно). openUserDb
     // закроет базу предыдущей учетки и перенесет несинхрон. правки со старой общей
     // базы. Чистка кросс-пользовательских кэшей больше не нужна — изоляция физическая.
+    if (u.emailLogin) await setCachedName(u.id, u.name)
     await openUserDb(u.id)
-    storageSet('localStorage', SESSION_KEY, JSON.stringify({ id: u.id }))
+    storeSession(u.id, u.emailLogin)
     setUser(u)
     onLoggedIn?.()
   }

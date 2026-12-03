@@ -9,9 +9,10 @@ import { getMyLogin } from '../lib/auth.js'
 export function useLoginSetup(user) {
   const [neededFor, setNeededFor] = useState(null)
   const userId = user?.id ?? null
+  const emailLogin = Boolean(user?.emailLogin)
 
   useEffect(() => {
-    if (!userId) return undefined
+    if (!userId || emailLogin) return undefined
     let alive = true
     const run = async () => {
       if (!navigator.onLine) return
@@ -23,8 +24,8 @@ export function useLoginSetup(user) {
     run()
     window.addEventListener('online', run)
     return () => { alive = false; window.removeEventListener('online', run) }
-  }, [userId])
+  }, [userId, emailLogin])
 
   const done = useCallback(() => setNeededFor(null), [])
-  return { needed: Boolean(userId) && neededFor === userId, done }
+  return { needed: !emailLogin && Boolean(userId) && neededFor === userId, done }
 }

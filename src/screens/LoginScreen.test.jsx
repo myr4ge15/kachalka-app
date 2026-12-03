@@ -8,6 +8,8 @@ import LoginScreen from './LoginScreen.jsx'
 import * as auth from '../lib/auth.js'
 import * as join from '../lib/joinRequest.js'
 
+const build = vi.hoisted(() => ({ beta: false }))
+vi.mock('../lib/appVersion.js', () => ({ get IS_BETA() { return build.beta } }))
 vi.mock('../db/repo.js', () => ({ getUsers: vi.fn(async () => [{ id: 'u1', name: 'Дима' }, { id: 'u9', name: 'Чужой' }]) }))
 vi.mock('../db/local.js', () => ({ migrateLoginZone: vi.fn(async () => {}) }))
 vi.mock('../lib/auth.js', () => {
@@ -34,6 +36,7 @@ vi.mock('../lib/joinRequest.js', async (orig) => {
 const DIMA = { id: 'u1', name: 'Дима', role: 'member' }
 
 beforeEach(() => {
+  build.beta = false
   vi.mocked(auth.knownAccounts).mockResolvedValue([DIMA])
   vi.mocked(join.loadPending).mockReturnValue(null)
   Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
@@ -43,6 +46,19 @@ afterEach(() => vi.clearAllMocks())
 const typePin = (digits) => { for (const d of digits) fireEvent.click(screen.getByRole('button', { name: d })) }
 
 describe('LoginScreen', () => {
+  it('на бете открывает оба почтовых сценария и сохраняет PIN-вход', async () => {
+    build.beta = true
+    render(<LoginScreen onLogin={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Войти по почте' }))
+    expect(screen.getByRole('heading', { name: 'Войти по почте' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
+    expect(screen.getByRole('heading', { name: 'Создать аккаунт' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Дима' }))
+    expect(screen.getByText('Введи PIN')).toBeVisible()
+  })
+
   it('стертая цифра не попадает в отправленный PIN', async () => {
     vi.mocked(auth.login).mockResolvedValueOnce(DIMA)
     render(<LoginScreen onLogin={vi.fn()} />)
@@ -56,6 +72,8 @@ describe('LoginScreen', () => {
     render(<LoginScreen onLogin={() => {}} />)
     expect(await screen.findByText('Дима')).toBeInTheDocument()
     expect(screen.queryByText('Чужой')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Войти по почте' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Создать аккаунт' })).not.toBeInTheDocument()
     expect(auth.knownAccounts).toHaveBeenCalledWith([{ id: 'u1', name: 'Дима' }, { id: 'u9', name: 'Чужой' }])
   })
 

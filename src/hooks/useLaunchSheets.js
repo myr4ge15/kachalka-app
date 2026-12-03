@@ -53,7 +53,7 @@ export function useLaunchSheets(user, historyBusy) {
   const [tgAsk, setTgAsk] = useState(null)
   const tgCheckedRef = useRef(null)
   useEffect(() => {
-    if (!user?.id || welcome || whatsNew || historyBusy || tgCheckedRef.current === user.id) return
+    if (!user?.id || user.emailLogin || welcome || whatsNew || historyBusy || tgCheckedRef.current === user.id) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     let alive = true
     const t = setTimeout(async () => {
@@ -65,7 +65,7 @@ export function useLaunchSheets(user, historyBusy) {
       } catch { /* без сети/сессии — спросим при следующем запуске */ }
     }, 600)
     return () => { alive = false; clearTimeout(t) }
-  }, [user?.id, welcome, whatsNew, historyBusy])
+  }, [user?.id, user?.emailLogin, welcome, whatsNew, historyBusy])
   function closeTgAsk(result) {
     if (result === 'later' && tgAsk === 'link' && user?.id) {
       storageSet('localStorage', snoozeKey(user.id), String(Date.now() + SNOOZE_MS))

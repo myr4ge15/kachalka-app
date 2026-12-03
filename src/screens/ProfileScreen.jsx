@@ -211,15 +211,17 @@ export default function ProfileScreen({ user, onLogout, onAccountDeleted, onOpen
             {push.availability && push.availability !== 'off' && (
               <MenuRow icon="bell" title="Пуш-уведомления" sub={pushRowSubtitle(push)} onClick={() => onOpenPushSettings?.()} />
             )}
-            <LoginChangeForm userId={user.id} />
-            <PinChangeForm userId={user.id} />
-            <RecoverySection userId={user.id} />
+            {!user.emailLogin && <>
+              <LoginChangeForm userId={user.id} />
+              <PinChangeForm userId={user.id} />
+              <RecoverySection userId={user.id} />
+            </>}
             {user.role !== 'admin' && (
               <MenuRow icon="book" title="Каталог упражнений" onClick={() => onOpenMyExercises?.()} />
             )}
             <BackupActions userId={user.id} />
             <DeleteMyData userId={user.id} />
-            <DeleteAccount user={user} onDeleted={onAccountDeleted} />
+            {!user.emailLogin && <DeleteAccount user={user} onDeleted={onAccountDeleted} />}
           </div>
         <AppVersionLink />
       </div>

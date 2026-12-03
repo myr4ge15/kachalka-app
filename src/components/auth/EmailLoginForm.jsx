@@ -1,0 +1,168 @@
+import { useEffect, useRef, useState } from 'react'
+import { cancelEmailLogin, finishEmailLogin, LoginError, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
+import { storageGet, storageRemove, storageSet } from '../../lib/safeStorage.js'
+import { onlyDigits } from '../../lib/text.js'
+
+const PENDING = 'gym_app_email_login_pending'
+
+function pendingProfile() {
+  try {
+    const value = JSON.parse(storageGet('sessionStorage', PENDING))
+    if (typeof value?.authId === 'string' && (value.mode === 'register' || value.mode === 'email')) return value
+  } catch { /* сброс поврежденной отметки */ }
+  return null
+}
+
+export const pendingEmailLogin = () => pendingProfile()?.mode ?? null
+
+export default function EmailLoginForm({ mode, onLogin, onBack }) {
+  const [pendingAuthId, setPendingAuthId] = useState(() => {
+    const pending = pendingProfile()
+    return pending?.mode === mode ? pending.authId : null
+  })
+  const [step, setStep] = useState(() => pendingAuthId ? 'finish' : 'email')
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [wait, setWait] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const working = useRef(false)
+  const resendAt = useRef(0)
+  const creating = mode === 'register'
+
+  useEffect(() => {
+    if (wait === 0) return
+    const timer = setTimeout(() => setWait(Math.max(0, Math.ceil((resendAt.current - Date.now()) / 1000))), 1000)
+    return () => clearTimeout(timer)
+  }, [wait])
+
+  async function run(action) {
+    if (working.current) return
+    if (navigator.onLine === false) {
+      setError('Нет сети. Подключись к интернету и попробуй еще раз.')
+      return
+    }
+    working.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+    } catch (err) {
+      if (err instanceof LoginError && err.code === 'session') {
+        storageRemove('sessionStorage', PENDING)
+        setPendingAuthId(null)
+        setStep('email')
+        setCode('')
+      }
+      setError(err instanceof LoginError ? err.message : 'Не удалось завершить запрос. Проверь связь и попробуй еще раз.')
+    } finally {
+      working.current = false
+      setBusy(false)
+    }
+  }
+
+  async function send() {
+    await sendEmailCode(email.trim(), creating)
+    resendAt.current = Date.now() + 60_000
+    setWait(60)
+    setCode('')
+    setStep('code')
+  }
+
+  async function finish(authId, profileName) {
+    const user = await finishEmailLogin(authId, profileName)
+    if (!user) {
+      setStep('name')
+      return
+    }
+    await onLogin(user)
+    storageRemove('sessionStorage', PENDING)
+  }
+
+  function submit(event) {
+    event.preventDefault()
+    if (step === 'email') return run(send)
+    if (step === 'code') {
+      return run(async () => {
+        const authId = await verifyEmailCode(email.trim(), code)
+        setPendingAuthId(authId)
+        storageSet('sessionStorage', PENDING, JSON.stringify({ mode, authId }))
+        setStep('finish')
+        await finish(authId)
+      })
+    }
+    if (step === 'finish') return run(() => finish(pendingAuthId))
+    if (creating) return run(() => finish(pendingAuthId, name.trim()))
+  }
+
+  async function back() {
+    if (working.current) return
+    if (step === 'code') {
+      setStep('email')
+      setError('')
+      return
+    }
+    if (step === 'finish' || step === 'name') {
+      working.current = true
+      setBusy(true)
+      storageRemove('sessionStorage', PENDING)
+      await cancelEmailLogin(pendingAuthId).catch(() => {})
+    }
+    onBack()
+  }
+
+  const action = {
+    email: 'Отправить код',
+    code: 'Подтвердить код',
+    finish: 'Продолжить вход',
+    name: 'Создать профиль',
+  }[step]
+
+  return (
+    <form className="invite-form" onSubmit={submit}>
+      {step === 'email' && (
+        <label className="field">
+          <span className="field-lab">Электронная почта</span>
+          <input className="admin-input" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+            required value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} />
+        </label>
+      )}
+      {step === 'code' && (
+        <>
+          <p className="muted invite-note" role="status">Если адрес подходит, код придет на {email.trim()}.</p>
+          <label className="field">
+            <span className="field-lab">Код из письма</span>
+            <input className="admin-input" type="text" inputMode="numeric" autoComplete="one-time-code"
+              required pattern="[0-9]{8}" value={code} disabled={busy}
+              onChange={(event) => setCode(onlyDigits(event.target.value, 8))} />
+          </label>
+        </>
+      )}
+      {step === 'name' && (creating ? (
+        <label className="field">
+          <span className="field-lab">Имя в журнале</span>
+          <input className="admin-input" autoComplete="nickname" required value={name} disabled={busy}
+            onChange={(event) => setName(event.target.value)} />
+        </label>
+      ) : <p className="muted invite-note">Для этой почты еще нет профиля. Вернись назад и выбери «Создать аккаунт».</p>)}
+      {error && <p className="error" role="alert">{error}</p>}
+      {(step !== 'name' || creating) && (
+        <button className="btn primary" type="submit" disabled={busy || (step === 'code' && code.length !== 8)
+          || (step === 'name' && (!name.trim() || Array.from(name.trim()).length > 30))}>
+          {busy ? 'Подожди…' : action}
+        </button>
+      )}
+      <div className="login-alt">
+        {step === 'code' && (
+          <button className="link-btn" type="button" disabled={busy || wait > 0} onClick={() => run(send)}>
+            {wait > 0 ? `Отправить снова через ${wait} с` : 'Отправить код снова'}
+          </button>
+        )}
+        <button className="link-btn" type="button" disabled={busy} onClick={back}>
+          {step === 'code' ? 'Изменить почту' : 'Назад к входу'}
+        </button>
+      </div>
+    </form>
+  )
+}

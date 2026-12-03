@@ -14,6 +14,8 @@ import NameLoginForm from '../components/auth/NameLoginForm.jsx'
 import PinPad from '../components/auth/PinPad.jsx'
 import ForgotPin from '../components/recovery/ForgotPin.jsx'
 import Chevron from '../components/ui/Chevron.jsx'
+import EmailLoginForm, { pendingEmailLogin } from '../components/auth/EmailLoginForm.jsx'
+import { IS_BETA } from '../lib/appVersion.js'
 
 // Экран входа (v6.12.0).
 //   • Пикер показывает ТОЛЬКО учетки, уже входившие на этом устройстве (есть
@@ -61,7 +63,7 @@ export default function LoginScreen({ onLogin, onInvite }) {
       // Перенос «загрузочной зоны» со старой общей базы (ростер + офлайн-кэш PIN).
       await migrateLoginZone()
       const list = await reloadKnown().catch(() => [])
-      if (alive.current) setMode(list.length ? 'pick' : 'name')
+      if (alive.current) setMode((IS_BETA && pendingEmailLogin()) || (list.length ? 'pick' : 'name'))
     }
     load()
   }, [])
@@ -166,6 +168,12 @@ export default function LoginScreen({ onLogin, onInvite }) {
   }
 
   const mark = <AppMark />
+  const emailActions = IS_BETA && (
+    <>
+      <button className="link-btn" disabled={busy} onClick={() => setMode('email')}>Войти по почте</button>
+      <button className="link-btn" disabled={busy} onClick={() => setMode('register')}>Создать аккаунт</button>
+    </>
+  )
 
   // Статус заявки «Запросить доступ» (над формами входа).
   const joinCard = (
@@ -181,6 +189,18 @@ export default function LoginScreen({ onLogin, onInvite }) {
 
   if (mode === 'loading') {
     return <div className="screen center"><p className="muted">Загрузка…</p></div>
+  }
+
+  if (mode === 'email' || mode === 'register') {
+    return (
+      <div className="screen center">
+        <div className="card login-card invite-card">
+          {mark}
+          <h1 className="title">{mode === 'register' ? 'Создать аккаунт' : 'Войти по почте'}</h1>
+          <EmailLoginForm mode={mode} onLogin={onLogin} onBack={goPick} />
+        </div>
+      </div>
+    )
   }
 
   if (mode === 'join') {
@@ -223,6 +243,7 @@ export default function LoginScreen({ onLogin, onInvite }) {
           {!busy && joinCard}
           <NameLoginForm busy={busy} setBusy={setBusy} onLogin={onLogin} showError={showError} error={error} setError={setError} />
           <div className="login-alt">
+            {emailActions}
             <button className="link-btn" disabled={busy} onClick={() => { setError(''); setMode('forgot') }}>Забыл PIN?</button>
             {!join.pending && <button className="link-btn" disabled={busy} onClick={() => { setError(''); setMode('join') }}>Запросить доступ</button>}
           </div>
@@ -248,6 +269,7 @@ export default function LoginScreen({ onLogin, onInvite }) {
           </div>
           <div className="login-alt">
             <button className="link-btn" onClick={() => { setError(''); setMode('name') }}>Войти в другую учетку</button>
+            {emailActions}
             {!join.pending && <button className="link-btn" disabled={busy} onClick={() => { setError(''); setMode('join') }}>Запросить доступ</button>}
           </div>
         </div>

@@ -19,7 +19,10 @@ vi.mock('../db/push.js', () => ({
   releasePushOnLogout: vi.fn(async () => { order.push('releasePush') }),
   reconcilePushOwner: vi.fn(),
 }))
-vi.mock('../db/repo.js', () => ({ getCachedUser: vi.fn(async () => ({ id: 'u1', name: 'Дима' })) }))
+vi.mock('../db/repo.js', () => ({
+  getCachedUser: vi.fn(async () => ({ id: 'u1', name: 'Дима' })),
+  setCachedName: vi.fn(async (id, name) => { order.push(`cache:${id}:${name}`) }),
+}))
 vi.mock('../db/local.js', () => ({
   openUserDb: vi.fn(async (id) => { order.push(`open:${id}`) }),
   closeUserDb: vi.fn(() => { order.push('close') }),
@@ -63,6 +66,16 @@ describe('useSession', () => {
     expect(order).toEqual(['ready', 'open:u2', 'onLoggedIn'])
     expect(result.current.user).toMatchObject({ id: 'u2' })
     expect(JSON.parse(localStorage.getItem(SESSION_KEY))).toEqual({ id: 'u2' })
+  })
+
+  it('почтовый профиль сохраняет способ входа и восстанавливается без PIN', async () => {
+    const first = track()
+    await act(() => first.result.current.handleLogin({ id: 'u1', name: 'Дима', role: 'member', emailLogin: true }))
+    expect(order).toEqual(['ready', 'cache:u1:Дима', 'open:u1', 'onLoggedIn'])
+    expect(JSON.parse(localStorage.getItem(SESSION_KEY))).toEqual({ id: 'u1', emailLogin: true })
+    first.unmount()
+    const { result } = track()
+    await waitFor(() => expect(result.current.user).toEqual({ id: 'u1', name: 'Дима', role: 'member', emailLogin: true }))
   })
 
   it('выход: user=null и база закрыта сразу, пуш и signOut — в фоне; второй вызов — тот же промис', async () => {

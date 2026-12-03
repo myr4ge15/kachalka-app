@@ -32,10 +32,15 @@ export function readStoredUserId(raw) {
 
 // Собрать профиль сессии из id и офлайн-источников (ростер + кэш PIN).
 // name: ростер → кэш → null; role: только кэш → null.
-export function hydrateProfile(id, roster, cache) {
+export function isStoredEmailLogin(raw) {
+  try { return JSON.parse(raw)?.emailLogin === true } catch { return false }
+}
+
+export function hydrateProfile(id, roster, cache, emailLogin = false) {
   return {
     id,
     name: roster?.name ?? cache?.name ?? null,
-    role: cache?.role ?? null,
+    role: cache?.role ?? (emailLogin ? 'member' : null),
+    ...(emailLogin ? { emailLogin: true } : {}),
   }
 }
