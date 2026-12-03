@@ -52,7 +52,7 @@ it('uses the authenticated download for a legacy URL and releases it on account 
   expect(result.current).toBeNull()
   act(() => auth.change('INITIAL_SESSION', { id: 'viewer' }))
   await waitFor(() => expect(result.current).toBe('blob:avatar'))
-  expect(auth.download).toHaveBeenCalledWith(path, {}, expect.objectContaining({ cache: 'no-store' }))
+  expect(auth.download).toHaveBeenCalledWith(path, { cacheNonce: '1' }, expect.objectContaining({ cache: 'no-store' }))
   act(() => auth.change('SIGNED_IN', { id: 'other' }))
   expect(result.current).toBeNull()
   expect(revoke).toHaveBeenCalledWith('blob:avatar')

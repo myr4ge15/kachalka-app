@@ -12,8 +12,9 @@ export function useAvatarUrl(url) {
   const database = IS_BETA ? db : null
   useEffect(() => {
     if (!IS_BETA || !database || !url) return
-    let path
-    try { path = avatarPath.exec(new URL(url).pathname)?.[1] } catch { return }
+    let address
+    try { address = new URL(url) } catch { return }
+    const path = avatarPath.exec(address.pathname)?.[1]
     if (!path) return
     let controller
     let blobUrl
@@ -34,7 +35,7 @@ export function useAvatarUrl(url) {
         if (signal.aborted) return
         try {
           const { data: file } = await supabase.storage.from('avatars')
-            .download(path, {}, { signal, cache: 'no-store' })
+            .download(path, { cacheNonce: address.searchParams.get('v') }, { signal, cache: 'no-store' })
           if (!file || signal.aborted || db !== database) return
           blobUrl = URL.createObjectURL(file)
           setLoaded({ url, database, blobUrl })
