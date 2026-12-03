@@ -189,7 +189,7 @@ export default defineConfig(({ mode }) => ({
             handler: 'CacheFirst',
             options: { cacheName: 'exercise-technique-v1', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 180 }, cacheableResponse: { statuses: [200] } },
           },
-          {
+          ...(isBeta(mode) ? [] : [{
             urlPattern: avatarCachePattern(backendUrl(mode)),
             handler: 'CacheFirst',
             options: {
@@ -197,7 +197,7 @@ export default defineConfig(({ mode }) => ({
               expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },
-          },
+          }]),
         ],
       },
       manifest: {

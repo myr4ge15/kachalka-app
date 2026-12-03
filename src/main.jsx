@@ -20,6 +20,7 @@ initErrorReporter({ token: import.meta.env.VITE_HAWK_TOKEN, release: releaseKey(
 // Только бета: проверка, что стек в Sentry читается (source maps). В консоли беты: __throwTestError().
 // Ошибка бросается из кода приложения (а не из консоли), поэтому кадр ссылается на собранный файл.
 if (__APP_VERSION__.includes('-beta')) {
+  window.caches?.delete('avatars').catch(() => {})
   window.__throwTestError = () => setTimeout(function throwTestError() { throw new Error('тест source maps') })
 }
 

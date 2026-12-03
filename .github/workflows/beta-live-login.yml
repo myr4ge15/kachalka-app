@@ -3,6 +3,10 @@ name: Beta live login
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      cycle_sha:
+        type: string
+        required: true
     secrets:
       BETA_TEST_EMAIL:
         required: true
@@ -11,14 +15,39 @@ on:
 
 permissions:
   contents: read
+  statuses: write
 
 concurrency:
   group: beta-live-login
   cancel-in-progress: false
 
 jobs:
-  check:
+  gate:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      needed: ${{ steps.state.outputs.needed }}
+    steps:
+      - id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CYCLE: ${{ inputs.cycle_sha || vars.BETA_LIVE_LOGIN }}
+        run: |
+          if [[ -z "$CYCLE" || "$CYCLE" == 1 ]]; then
+            # Только явный ручной запуск: старое значение больше не вызывает этот workflow из beta.yml.
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$CYCLE" =~ ^[a-fA-F0-9]{40}$ ]] || { echo "::error::BETA_LIVE_LOGIN должен содержать полный SHA коммита"; exit 1; }
+          needed=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$CYCLE/statuses?per_page=100" \
+            --jq '[.[][] | select(.context == "beta-live-login" and .state == "success")] | length == 0')
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: gate
+    if: needs.gate.outputs.needed == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -35,3 +64,17 @@ jobs:
           BETA_IMAP_HOST: ${{ vars.BETA_IMAP_HOST }}
           BETA_IMAP_FOLDER: ${{ vars.BETA_IMAP_FOLDER }}
         run: node scripts/beta-smoke/check.mjs
+
+  record:
+    needs: check
+    if: (inputs.cycle_sha || vars.BETA_LIVE_LOGIN) != '' && (inputs.cycle_sha || vars.BETA_LIVE_LOGIN) != '1'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Отметить успешную проверку цикла
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CYCLE: ${{ inputs.cycle_sha || vars.BETA_LIVE_LOGIN }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$CYCLE" -f state=success -f context=beta-live-login \
+            -f description="Два входа по почте и сверка журнала прошли" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null

@@ -218,8 +218,15 @@ jobs:
 
   live-login:
     needs: beta
-    if: vars.BETA_LIVE_LOGIN == '1' && needs.beta.outputs.deployed_url == 'https://kachalka-beta.pages.dev'
+    # Прежний режим «1» завершён успешным прогоном 47118411070.
+    # Для нового цикла указывают полный SHA в BETA_LIVE_LOGIN.
+    if: vars.BETA_LIVE_LOGIN != '' && vars.BETA_LIVE_LOGIN != '1' && needs.beta.outputs.deployed_url == 'https://kachalka-beta.pages.dev'
     uses: ./.github/workflows/beta-live-login.yml
+    permissions:
+      contents: read
+      statuses: write
+    with:
+      cycle_sha: ${{ vars.BETA_LIVE_LOGIN }}
     secrets:
       BETA_TEST_EMAIL: ${{ secrets.BETA_TEST_EMAIL }}
       BETA_IMAP_PASSWORD: ${{ secrets.BETA_IMAP_PASSWORD }}

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Avatar from './Avatar.jsx'
+import { useAvatarUrl } from '../../hooks/useAvatarUrl.js'
 
 // Аватар, который можно раскрыть (просьба владельца 07.10, v6.18.0): тап — картинка
 // крупно по центру поверх экрана, экран сзади виден, но размыт. Закрыть — тап в любое
@@ -22,6 +23,7 @@ export default function AvatarZoom({ name, url, className = 'avatar-lg', online 
 }
 
 function AvatarLightbox({ url, name, label, triggerRef, onClose }) {
+  const imageUrl = useAvatarUrl(url)
   const boxRef = useRef(null)
   useLayoutEffect(() => {
     const back = triggerRef.current
@@ -43,7 +45,7 @@ function AvatarLightbox({ url, name, label, triggerRef, onClose }) {
     <dialog className="avatar-lightbox" aria-label={label} ref={boxRef} onClick={onClose}
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <button type="button" className="avatar-lightbox-fig" aria-label="Закрыть фото">
-        <img className="avatar-lightbox-img" src={url} alt={label} draggable={false} />
+        {imageUrl && <img className="avatar-lightbox-img" src={imageUrl} alt={label} draggable={false} />}
         {name && <span className="avatar-lightbox-name">{name}</span>}
       </button>
     </dialog>,

@@ -3,9 +3,11 @@
 // `avatar-sm`), стили для img-варианта — `.has-img` в index.css.
 // online (v8.6.0) — зеленая точка справа внизу: друг сейчас в приложении (lib/presence.js).
 import { useState, useEffect } from 'react'
+import { useAvatarUrl } from '../../hooks/useAvatarUrl.js'
 
 export default function Avatar({ name, url, className = 'avatar', online = false }) {
-  const pic = <AvatarPic name={name} url={url} className={className} />
+  const imageUrl = useAvatarUrl(url)
+  const pic = <AvatarPic name={name} url={imageUrl} className={className} />
   if (!online) return pic
   return (
     <span className="avatar-wrap">

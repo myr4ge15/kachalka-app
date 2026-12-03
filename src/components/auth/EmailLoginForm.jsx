@@ -130,7 +130,7 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
       )}
       {step === 'code' && (
         <>
-          <p className="muted invite-note" role="status">Если адрес подходит, код придет на {email.trim()}.</p>
+          <p className="muted invite-note" role="status">Проверь почту {email.trim()} и введи 8 цифр из письма.</p>
           <label className="field">
             <span className="field-lab">Код из письма</span>
             <input className="admin-input" type="text" inputMode="numeric" autoComplete="one-time-code"
