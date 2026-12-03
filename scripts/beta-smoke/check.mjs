@@ -10,8 +10,14 @@ const backend = 'https://axgzbfxnpaplzahzaxvh.supabase.co'
 let stage = 'настройки'
 
 async function mailbox(...args) {
-  const { stdout } = await exec('python3', ['scripts/beta-smoke/mailbox.py', ...args], { timeout: 125_000 })
-  return stdout.trim()
+  try {
+    const { stdout } = await exec('python3', ['scripts/beta-smoke/mailbox.py', ...args], { timeout: 125_000 })
+    return stdout.trim()
+  } catch (error) {
+    const diagnostic = error.stderr?.trim()
+    if (/^IMAP\/OTP: [a-zA-Z0-9 ,:=_-]+$/.test(diagnostic)) console.error(diagnostic)
+    throw error
+  }
 }
 
 async function openJournal(browser, device) {
@@ -22,14 +28,17 @@ async function openJournal(browser, device) {
     await page.goto(beta)
     await page.getByRole('button', { name: 'Войти по почте' }).click()
     await page.getByLabel('Электронная почта').fill(process.env.BETA_TEST_EMAIL)
-    stage = `устройство ${device}: запрос кода и получение письма`
+    stage = `устройство ${device}: подключение к IMAP перед запросом`
     const cursor = await mailbox('cursor')
+    stage = `устройство ${device}: ответ Supabase на запрос кода`
     const [sent] = await Promise.all([
       page.waitForResponse(r => r.url() === backend + '/auth/v1/otp' && r.request().method() === 'POST'),
       page.getByRole('button', { name: 'Отправить код' }).click(),
     ])
+    console.log(`Устройство ${device}: запрос кода вернул HTTP ${sent.status()}.`)
     assert.ok(sent.ok())
     const requestedAt = Date.now()
+    stage = `устройство ${device}: поиск свежего письма в ${(process.env.BETA_IMAP_FOLDER || 'INBOX') === 'INBOX' ? 'INBOX' : 'настроенной IMAP-папке'}`
     const code = await mailbox('wait', cursor)
     assert.match(code, /^\d{8}$/)
     stage = `устройство ${device}: подтверждение и открытие профиля`
