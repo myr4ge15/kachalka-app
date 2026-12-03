@@ -1,0 +1,37 @@
+name: Beta live login
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      BETA_TEST_EMAIL:
+        required: true
+      BETA_IMAP_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-live-login
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Вход по двум реальным письмам и сверка тренировки
+        env:
+          BETA_TEST_EMAIL: ${{ secrets.BETA_TEST_EMAIL }}
+          BETA_IMAP_PASSWORD: ${{ secrets.BETA_IMAP_PASSWORD }}
+          BETA_IMAP_HOST: ${{ vars.BETA_IMAP_HOST }}
+          BETA_IMAP_FOLDER: ${{ vars.BETA_IMAP_FOLDER }}
+        run: node scripts/beta-smoke/check.mjs

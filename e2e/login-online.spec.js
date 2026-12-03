@@ -59,8 +59,7 @@ test('сервер лежит, PIN неверный — кэш тоже не п�
   await expect(tabbar(page)).toHaveCount(0)
 })
 
-test('почтовая регистрация на бете открывает пустой журнал', async ({ page, context }) => {
-  test.skip(process.env.VITE_BETA !== '1', 'Форма пока доступна в бета-сборке')
+async function setupEmailProfile(context, existingProfile = false) {
   const authId = '11111111-1111-4111-8111-111111111111'
   const profileId = '22222222-2222-4222-8222-222222222222'
   const email = 'member@example.test'
@@ -92,7 +91,7 @@ test('почтовая регистрация на бете открывает �
     if (path === '/functions/v1/auth-email-profile') {
       const { name } = request.postDataJSON()
       calls.push(['profile', name ?? null])
-      return fulfillJson(route, name ? { status: 'ready', profile_id: profileId, refresh_required: true } : { status: 'needs_name' })
+      return fulfillJson(route, existingProfile || name ? { status: 'ready', profile_id: profileId, refresh_required: true } : { status: 'needs_name' })
     }
     if (path === '/auth/v1/token') {
       calls.push(['refresh'])
@@ -102,14 +101,60 @@ test('почтовая регистрация на бете открывает �
     if (path === '/rest/v1/users') return fulfillJson(route, { id: profileId, name: 'Женя', role: 'member' })
     return fulfillJson(route, [])
   })
+  return { email, calls }
+}
+
+async function submitEmailCode(page, action, email) {
   await page.goto(APP)
-  await page.getByRole('button', { name: 'Создать аккаунт' }).click()
+  await page.getByRole('button', { name: action }).click()
   await page.getByLabel('Электронная почта').fill(email)
   await page.getByRole('button', { name: 'Отправить код' }).click()
   await page.getByLabel('Код из письма').fill('01234567')
   await page.getByRole('button', { name: 'Подтвердить код' }).click()
-  await page.getByLabel('Имя в журнале').fill('Женя')
-  await page.getByRole('button', { name: 'Создать профиль' }).click()
-  await expect(page.getByRole('button', { name: 'Записать первую тренировку' })).toBeVisible()
-  expect(calls).toEqual([['otp', true], ['verify', '01234567'], ['profile', null], ['profile', 'Женя'], ['refresh']])
+}
+
+test.describe('почтовый вход на бете', () => {
+  test.skip(process.env.VITE_BETA !== '1', 'Форма пока доступна в бета-сборке')
+
+  test('новая регистрация открывает пустой журнал', async ({ page, context }) => {
+    const { email, calls } = await setupEmailProfile(context)
+    await submitEmailCode(page, 'Создать аккаунт', email)
+    await page.getByLabel('Имя в журнале').fill('Женя')
+    await page.getByRole('button', { name: 'Создать профиль' }).click()
+    await expect(page.getByRole('button', { name: 'Записать первую тренировку' })).toBeVisible()
+    expect(calls).toEqual([['otp', true], ['verify', '01234567'], ['profile', null], ['profile', 'Женя'], ['refresh']])
+  })
+
+  for (const action of ['Создать аккаунт', 'Войти по почте']) {
+    test(`существующий профиль через «${action}» открывается без ввода имени`, async ({ page, context }) => {
+      const { email, calls } = await setupEmailProfile(context, true)
+      await submitEmailCode(page, action, email)
+      await expect(tabbar(page)).toBeVisible()
+      expect(calls).toEqual([['otp', action === 'Создать аккаунт'], ['verify', '01234567'], ['profile', null], ['refresh']])
+    })
+  }
+
+  test('вход с новым адресом и отклонённым кодом оставляет журнал закрытым', async ({ page, context }) => {
+    const calls = []
+    await context.route(/supabase\.co/, route => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      if (request.method() === 'OPTIONS') return fulfillJson(route, {})
+      if (path === '/auth/v1/otp') {
+        calls.push(['otp', request.postDataJSON().create_user])
+        return fulfillJson(route, { error_code: 'otp_disabled', message: 'Signups not allowed for otp' }, 422)
+      }
+      if (path === '/auth/v1/verify') {
+        calls.push(['verify'])
+        return fulfillJson(route, { error_code: 'otp_expired', message: 'Invalid or expired code' }, 403)
+      }
+      if (path === '/functions/v1/auth-email-profile') calls.push(['profile'])
+      return fulfillJson(route, [])
+    })
+    await submitEmailCode(page, 'Войти по почте', 'new@example.test')
+    await expect(page.getByText('Код не подошел или истек. Запроси новый код.')).toBeVisible()
+    await expect(page.getByLabel('Имя в журнале')).toHaveCount(0)
+    await expect(tabbar(page)).toHaveCount(0)
+    expect(calls).toEqual([['otp', false], ['verify']])
+  })
 })
