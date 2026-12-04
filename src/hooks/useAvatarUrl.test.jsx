@@ -13,7 +13,7 @@ vi.mock('../db/supabase.js', () => ({
       auth.change = cb
       return { data: { subscription: { unsubscribe: auth.unsubscribe } } }
     } },
-    storage: { from: () => ({ download: auth.download }) },
+    functions: { invoke: auth.download },
   },
 }))
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
@@ -27,14 +27,14 @@ it.each(['not a URL', 'https://old.example/unrelated.png', null])('rejects inval
 it('keeps the initial when Storage denies the download', async () => {
   auth.download.mockRejectedValueOnce(new Error('denied'))
   const { result } = renderHook(() => useAvatarUrl('https://old.example/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/avatar.jpg'))
-  act(() => auth.change('INITIAL_SESSION', { id: 'viewer' }))
+  act(() => auth.change('INITIAL_SESSION', { id: 'viewer', access_token: 'current' }))
   await waitFor(() => expect(auth.download).toHaveBeenCalled())
   expect(result.current).toBeNull()
 })
 
 it('cancels a queued read when the component closes before the Auth callback settles', async () => {
   const { unmount } = renderHook(() => useAvatarUrl('https://old.example/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/avatar.jpg'))
-  act(() => auth.change('INITIAL_SESSION', { id: 'viewer' }))
+  act(() => auth.change('INITIAL_SESSION', { id: 'viewer', access_token: 'current' }))
   unmount()
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(auth.download).not.toHaveBeenCalled()
@@ -50,9 +50,11 @@ it('uses the authenticated download for a legacy URL and releases it on account 
   auth.download.mockResolvedValue({ data: new Blob(['test']) })
   const { result, unmount } = renderHook(() => useAvatarUrl('https://old.example/storage/v1/object/public/avatars/' + path + '?v=1'))
   expect(result.current).toBeNull()
-  act(() => auth.change('INITIAL_SESSION', { id: 'viewer' }))
+  act(() => auth.change('INITIAL_SESSION', { id: 'viewer', access_token: 'current' }))
   await waitFor(() => expect(result.current).toBe('blob:avatar'))
-  expect(auth.download).toHaveBeenCalledWith(path, { cacheNonce: '1' }, expect.objectContaining({ cache: 'no-store' }))
+  expect(auth.download).toHaveBeenCalledWith('avatar-read', expect.objectContaining({
+    body: { owner_id: path.split('/')[0] }, headers: { Authorization: 'Bearer current' },
+  }))
   act(() => auth.change('SIGNED_IN', { id: 'other' }))
   expect(result.current).toBeNull()
   expect(revoke).toHaveBeenCalledWith('blob:avatar')

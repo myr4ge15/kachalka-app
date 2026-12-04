@@ -64,15 +64,9 @@ try {
   uploaded = true
   const legacy = storage.getPublicUrl(path).data.publicUrl + '?v=' + Date.now()
   stage = 'authenticated download'
-  const downloaded = await storage.download(path, {}, { cache: 'no-store' })
-  if (downloaded.error) {
-    const endpoint = `https://${ref}.supabase.co/storage/v1/object/authenticated/avatars/${path}`
-    const explicit = await fetch(endpoint, { cache: 'no-store', headers: {
-      apikey: process.env.BETA_API_KEY, Authorization: 'Bearer ' + session.access_token,
-    } })
-    console.error('Explicit authenticated route HTTP:', explicit.status)
-  }
+  const downloaded = await api.functions.invoke('avatar-read', { body: { owner_id: id } })
   const blob = data(downloaded)
+  assert.match(downloaded.response.headers.get('cache-control') || '', /no-store/)
   console.log('JPEG bytes, sent and received:', bytes.length, blob.size)
   assert.ok(bytes.equals(Buffer.from(await blob.arrayBuffer())))
   stage = 'public URL'

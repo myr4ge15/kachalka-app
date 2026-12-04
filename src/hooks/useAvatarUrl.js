@@ -27,17 +27,19 @@ export function useAvatarUrl(url) {
       clear()
       setLoaded(null)
       const viewer = sessionAppUserId(session)
-      if (!viewer || db !== database || database.name !== 'gym_app_' + viewer) return
+      if (!viewer || !session.access_token || db !== database || database.name !== 'gym_app_' + viewer) return
       controller = new AbortController()
       const { signal } = controller
-      // Leave the Auth callback before Storage asks Auth for its token.
+      // Leave the Auth callback before the Functions client requests its token.
       setTimeout(async () => {
         if (signal.aborted) return
         try {
-          const { data: file } = await supabase.storage.from('avatars')
-            .download(path, { cacheNonce: address.searchParams.get('v') }, { signal, cache: 'no-store' })
+          const { data: file } = await supabase.functions.invoke('avatar-read', {
+            body: { owner_id: path.split('/')[0] }, signal,
+            headers: { Authorization: 'Bearer ' + session.access_token },
+          })
           if (!file || signal.aborted || db !== database) return
-          blobUrl = URL.createObjectURL(file)
+          blobUrl = URL.createObjectURL(file.slice(0, file.size, 'image/jpeg'))
           setLoaded({ url, database, blobUrl })
         } catch { /* The avatar falls back to the participant's initial. */ }
       }, 0)
