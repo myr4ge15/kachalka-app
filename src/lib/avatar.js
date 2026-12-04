@@ -125,7 +125,7 @@ export async function uploadAvatarBlob(userId, blob) {
   const path = `${userId}/avatar.jpg`
   const up = await supabase.storage
     .from('avatars')
-    .upload(path, blob, { upsert: true, contentType: 'image/jpeg' })
+    .upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' })
   if (up.error) throw up.error
 
   const { data } = supabase.storage.from('avatars').getPublicUrl(path)

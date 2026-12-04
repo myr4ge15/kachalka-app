@@ -95,7 +95,7 @@ describe('compressToJpeg', () => {
 describe('uploadMyAvatar', () => {
   it('upsert в avatars/<id>/avatar.jpg → URL с ?v= → RPC set_my_avatar_url', async () => {
     const url = await uploadMyAvatar('u1', file())
-    expect(upload).toHaveBeenCalledWith('avatars', 'u1/avatar.jpg', jpegBlob, { upsert: true, contentType: 'image/jpeg' })
+    expect(upload).toHaveBeenCalledWith('avatars', 'u1/avatar.jpg', jpegBlob, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' })
     expect(url).toMatch(/^https:\/\/cdn\/avatars\/u1\/avatar\.jpg\?v=\d+$/)
     expect(rpc).toHaveBeenCalledWith('set_my_avatar_url', { p_url: url })
   })
