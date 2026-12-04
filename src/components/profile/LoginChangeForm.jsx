@@ -11,9 +11,9 @@ import { useAliveRef } from '../../hooks/useAliveRef.js'
 // и меняется здесь). Логин знает только сам человек: сервер отдает его лишь владельцу
 // (my_login), поэтому показываем онлайн; офлайн — «виден онлайн».
 // Свернуто — пункт «Логин для входа · sega», раскрыто — форма как у смены PIN.
-export default function LoginChangeForm({ userId }) {
+export default function LoginChangeForm({ userId, knownLogin, onSaved }) {
   const aliveRef = useAliveRef()
-  const [current, setCurrent] = useState(undefined) // undefined — еще не знаем, null — нет
+  const [current, setCurrent] = useState(knownLogin) // undefined — еще не знаем, null — нет
   const [open, setOpen] = useState(false)
   const formRef = useRevealFocus(open)
   const [value, setValue] = useState('')
@@ -24,6 +24,7 @@ export default function LoginChangeForm({ userId }) {
   // переоткрытия экрана); раскрытие формы тоже переспрашивает, если логин еще не знаем.
   const [retry, setRetry] = useState(0)
   useEffect(() => {
+    if (knownLogin !== undefined) return
     let alive = true
     const load = () => {
       if (!navigator.onLine) return
@@ -32,7 +33,7 @@ export default function LoginChangeForm({ userId }) {
     load()
     window.addEventListener('online', load)
     return () => { alive = false; window.removeEventListener('online', load) }
-  }, [userId, retry])
+  }, [userId, retry, knownLogin])
 
   function openForm() {
     setValue(current ?? ''); setErr(''); setOpen(true)
@@ -51,6 +52,7 @@ export default function LoginChangeForm({ userId }) {
       const saved = await setMyLogin(userId, value)
       if (!aliveRef.current) return
       setCurrent(saved)
+      onSaved?.(saved)
       close()
       showToast({ icon: 'idcard', title: 'Логин сохранен', sub: `Вход — по «${saved}».` })
     } catch (e) {

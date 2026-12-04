@@ -107,6 +107,18 @@ async function setupEmailProfile(context, existingProfile = false) {
       })
     }
     if (path === '/rest/v1/rpc/my_email_pin_login') return fulfillJson(route, enrolled?.login ?? null)
+    if (path === '/rest/v1/rpc/set_my_login') {
+      enrolled.login = request.postDataJSON().p_login
+      return fulfillJson(route, 'ok')
+    }
+    if (path === '/functions/v1/auth-set-pin') {
+      const { current_pin, new_pin } = request.postDataJSON()
+      if (current_pin !== enrolled.pin) return fulfillJson(route, { error: 'invalid_credentials' }, 401)
+      enrolled.pin = new_pin
+      enrolled.verifier.pin_hash = pbkdf2Sync(new_pin, Buffer.from(enrolled.verifier.pin_salt, 'hex'), 100000, 32, 'sha256').toString('hex')
+      metadata.session_epoch++
+      return fulfillJson(route, { ok: true, session: session(metadata), ...enrolled.verifier })
+    }
     if (path === '/auth/v1/user') return fulfillJson(route, session(metadata).user)
     if (path === '/functions/v1/auth-login') {
       const { name, pin } = request.postDataJSON()
@@ -116,7 +128,7 @@ async function setupEmailProfile(context, existingProfile = false) {
     }
     if (path === '/auth/v1/token') {
       calls.push(['refresh'])
-      return fulfillJson(route, session({ app_user_id: profileId, session_epoch: 1 }))
+      return fulfillJson(route, session(metadata))
     }
     if (path === '/rest/v1/rpc/app_uid') return fulfillJson(route, profileId)
     if (path === '/rest/v1/users') return fulfillJson(route, { id: profileId, name: 'Женя', role: 'member' })
@@ -159,18 +171,27 @@ test.describe('почтовый вход', () => {
     await expect(page.getByText('Настроен · zhenya')).toBeVisible()
     const settingsRow = page.getByRole('button', { name: /Вход по логину и PIN/ })
     await settingsRow.click()
-    await expect(page.getByText('Логин для входа: zhenya', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /Сменить логин для входа/ }).click()
+    await page.getByLabel('Новый логин').fill('zhenya2')
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+    await expect(page.getByText('Текущий логин: zhenya2')).toBeVisible()
+    await page.getByRole('button', { name: 'Сменить PIN', exact: true }).click()
+    await page.getByLabel('Текущий PIN').fill('3842')
+    await page.getByLabel('Новый PIN', { exact: true }).fill('7429')
+    await page.getByLabel('Повтор нового PIN').fill('7429')
+    await page.getByRole('button', { name: 'Сменить PIN', exact: true }).click()
+    await expect(page.getByLabel('Текущий PIN')).toHaveCount(0)
     await settingsRow.click()
     await expect(settingsRow).toHaveAttribute('aria-expanded', 'false')
     // Новая сессия приложения. Персональная IndexedDB устройства остается на месте.
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
     await page.reload()
     await page.getByRole('button', { name: 'Войти в другую учетку' }).click()
-    await page.getByLabel('Логин', { exact: true }).fill('zhenya')
-    await page.getByLabel('PIN', { exact: true }).fill('3842')
+    await page.getByLabel('Логин', { exact: true }).fill('zhenya2')
+    await page.getByLabel('PIN', { exact: true }).fill('7429')
     await page.getByRole('button', { name: 'Войти', exact: true }).click()
     await expect(tabbar(page)).toBeVisible()
-    expect(calls).toContainEqual(['pin', 'zhenya'])
+    expect(calls).toContainEqual(['pin', 'zhenya2'])
     expect(await page.evaluate(async id => {
       const { getWorkout } = await import('/kachalka-app/src/db/repo.js')
       return (await getWorkout(id))?.user_id
@@ -178,7 +199,7 @@ test.describe('почтовый вход', () => {
     await page.getByRole('button', { name: 'Открыть профиль' }).click()
     await page.getByRole('button', { name: 'Настройки', exact: true }).click()
     await settingsRow.click()
-    await expect(page.getByText('Логин для входа: zhenya', { exact: true })).toBeVisible()
+    await expect(page.getByText('Текущий логин: zhenya2', { exact: true })).toBeVisible()
   })
   test('новая регистрация открывает пустой журнал', async ({ page, context }) => {
     const { email, calls } = await setupEmailProfile(context)

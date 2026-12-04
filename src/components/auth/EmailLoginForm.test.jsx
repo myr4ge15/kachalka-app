@@ -48,6 +48,19 @@ it('при повторном входе передает профиль без 
   expect(pendingEmailLogin()).toBeNull()
 })
 
+it('оставляет форму кода на месте, пока профиль загружается', async () => {
+  const pending = Promise.withResolvers()
+  const onLogin = vi.fn()
+  finishEmailLogin.mockReturnValueOnce(pending.promise)
+  render(<EmailLoginForm mode="email" onLogin={onLogin} />)
+  await enterCode()
+  await waitFor(() => expect(finishEmailLogin).toHaveBeenCalled())
+  expect(screen.getByLabelText('Код из письма')).toBeDisabled()
+  expect(screen.queryByText(/8 цифр|Подожди…/)).toBeNull()
+  await act(async () => pending.resolve(user))
+  expect(onLogin).toHaveBeenCalledWith(user)
+})
+
 it('регистрация спрашивает имя только после подтверждения почты', async () => {
   const onLogin = vi.fn()
   finishEmailLogin.mockResolvedValueOnce(null)

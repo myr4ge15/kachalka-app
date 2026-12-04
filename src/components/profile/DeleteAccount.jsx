@@ -53,7 +53,7 @@ export default function DeleteAccount({ user, onDeleted }) {
   }
 
   async function doDelete() {
-    if (pin.length !== codeLength) { setErr(user.emailLogin ? 'Введи 8 цифр из письма.' : 'Введи свой PIN — 4 цифры.'); return }
+    if (pin.length !== codeLength) { setErr(user.emailLogin ? 'Проверь код из письма.' : 'Введи свой PIN — 4 цифры.'); return }
     setBusy('delete'); setErr('')
     try {
       if (user.emailLogin) await deleteEmailAccount(user.id, pin)

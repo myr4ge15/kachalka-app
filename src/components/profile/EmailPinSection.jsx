@@ -4,6 +4,8 @@ import { useAliveRef } from '../../hooks/useAliveRef.js'
 import { useRevealFocus } from '../../hooks/useRevealFocus.js'
 import EmailPinSetupForm from '../auth/EmailPinSetupForm.jsx'
 import MenuRow from '../ui/MenuRow.jsx'
+import LoginChangeForm from './LoginChangeForm.jsx'
+import PinChangeForm from './PinChangeForm.jsx'
 
 export default function EmailPinSection({ userId }) {
   const alive = useAliveRef()
@@ -41,7 +43,8 @@ export default function EmailPinSection({ userId }) {
   if (open) return login ? (
     <div className="pin-form" ref={panelRef}>
       <MenuRow kind="expand" open icon="key" title="Вход по логину и PIN" onClick={() => setOpen(false)} />
-      <p>Логин для входа: <strong>{login}</strong></p>
+      <LoginChangeForm userId={userId} knownLogin={login} onSaved={setLogin} />
+      <PinChangeForm userId={userId} />
       <p className="muted">Если забудешь PIN, выбери «Войти по почте» на экране входа.</p>
     </div>
   ) : (

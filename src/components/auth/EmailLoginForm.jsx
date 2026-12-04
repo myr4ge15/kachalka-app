@@ -94,8 +94,13 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
         const authId = await verifyEmailCode(email.trim(), code)
         setPendingAuthId(authId)
         storageSet('sessionStorage', PENDING, JSON.stringify({ mode, authId }))
-        setStep('finish')
-        await finish(authId)
+        try {
+          await finish(authId)
+        } catch (err) {
+          // Код уже принят. При сбое можно продолжить ту же сессию.
+          setStep('finish')
+          throw err
+        }
       })
     }
     if (step === 'finish') return run(() => finish(pendingAuthId))
@@ -143,7 +148,7 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
       )}
       {step === 'code' && (
         <>
-          <p className="muted invite-note" role="status">Проверь почту {email.trim()} и введи 8 цифр из письма.</p>
+          <p className="muted invite-note" role="status">Проверь почту {email.trim()} и введи код из письма.</p>
           <label className="field">
             <span className="field-lab">Код из письма</span>
             <input className="admin-input" type="text" inputMode="numeric" autoComplete="one-time-code"
@@ -156,7 +161,7 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
       {error && <p className="error" role="alert">{error}</p>}
       {step !== 'name' && (
         <button className="btn primary" type="submit" disabled={busy || (step === 'code' && code.length !== 8)}>
-          {busy ? 'Подожди…' : action}
+          {busy ? (step === 'code' ? 'Проверяем код…' : 'Подожди…') : action}
         </button>
       )}
       {step === 'code' && (
