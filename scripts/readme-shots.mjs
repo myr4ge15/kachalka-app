@@ -244,12 +244,12 @@ const PATCHES = [
 
 const patchMisses = new Set()
 
-async function newContext(browser) {
+async function newContext(browser, accent = ACCENT) {
   // hasTouch: экран телефона (hover: none, pointer: coarse) — иначе в кадр попадает десктопное
   // (кнопка «Обновить» Ленты, на телефоне скрытая с v6.7.0).
   const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, hasTouch: true, locale: 'ru-RU', timezoneId: 'Europe/Moscow' })
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }))
-  await ctx.addInitScript((a) => { try { localStorage.setItem('gym_app_accent', JSON.stringify(a)) } catch { /* приватный режим */ } }, ACCENT)
+  if (accent) await ctx.addInitScript((a) => { try { localStorage.setItem('gym_app_accent', JSON.stringify(a)) } catch { /* приватный режим */ } }, accent)
   await ctx.route(/supabase\.co/, (r) => {
     const m = r.request().url().match(/\/rest\/v1\/rpc\/((?:fc|fr)_[a-z_]+)/)
     if (m && FAKE_RPC[m[1]] !== undefined) {
@@ -421,10 +421,12 @@ async function main() {
 
     if (want('login')) {
       // Новый телефон: чистое устройство, вход по логину и PIN (v6.17.0).
-      const c2 = await newContext(browser)
+      const c2 = await newContext(browser, null)
       const p2 = await c2.newPage()
       await p2.goto(base)
-      await p2.waitForTimeout(3500)
+      await p2.getByRole('button', { name: 'Создать аккаунт' }).waitFor()
+      await p2.evaluate(() => document.fonts.ready)
+      await p2.locator('#splash').waitFor({ state: 'hidden' })
       await p2.screenshot({ path: path.join(OUT, 'login.png') })
       saved.push('login')
       console.log('  ✓ login.png')
@@ -450,6 +452,7 @@ async function main() {
       const c4 = await newContext(browser)
       const p4 = await c4.newPage()
       await p4.goto(base)
+      await p4.getByRole('button', { name: 'Создать аккаунт' }).click()
       await p4.getByRole('button', { name: 'Запросить доступ' }).click()
       await p4.getByLabel('Как тебя зовут').fill('Андрей')
       await p4.getByLabel('Пара слов о себе').fill('Друг Бориса, хожу в зал три раза в неделю')

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import EmailLoginForm, { pendingEmailLogin } from './EmailLoginForm.jsx'
 import { cancelEmailLogin, finishEmailLogin, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
 
@@ -108,4 +108,20 @@ it('без сети остается на вводе почты', async () => {
   fireEvent.click(button('Отправить код'))
   expect(await screen.findByRole('alert')).toHaveTextContent('Нет сети')
   expect(sendEmailCode).not.toHaveBeenCalled()
+})
+
+it('после минуты кнопка повторной отправки запрашивает новый код', async () => {
+  vi.useFakeTimers()
+  try {
+    render(<EmailLoginForm mode="email" />)
+    fill('Электронная почта', email)
+    await act(async () => fireEvent.click(button('Отправить код')))
+    vi.setSystemTime(Date.now() + 60_000)
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+    await act(async () => fireEvent.click(button('Отправить код снова')))
+    expect(sendEmailCode).toHaveBeenCalledTimes(2)
+    expect(button(/Отправить снова через/)).toBeDisabled()
+  } finally {
+    vi.useRealTimers()
+  }
 })

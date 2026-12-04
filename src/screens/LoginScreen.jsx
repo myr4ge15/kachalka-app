@@ -15,7 +15,7 @@ import PinPad from '../components/auth/PinPad.jsx'
 import ForgotPin from '../components/recovery/ForgotPin.jsx'
 import Chevron from '../components/ui/Chevron.jsx'
 import EmailLoginForm, { pendingEmailLogin } from '../components/auth/EmailLoginForm.jsx'
-import { IS_BETA } from '../lib/appVersion.js'
+import Icon from '../components/ui/Icon.jsx'
 
 // Экран входа (v6.12.0).
 //   • Пикер показывает ТОЛЬКО учетки, уже входившие на этом устройстве (есть
@@ -63,7 +63,7 @@ export default function LoginScreen({ onLogin, onInvite }) {
       // Перенос «загрузочной зоны» со старой общей базы (ростер + офлайн-кэш PIN).
       await migrateLoginZone()
       const list = await reloadKnown().catch(() => [])
-      if (alive.current) setMode((IS_BETA && pendingEmailLogin()) || (list.length ? 'pick' : 'name'))
+      if (alive.current) setMode(pendingEmailLogin() || (list.length ? 'pick' : 'name'))
     }
     load()
   }, [])
@@ -167,12 +167,14 @@ export default function LoginScreen({ onLogin, onInvite }) {
     }
   }
 
-  const mark = <AppMark />
-  const emailActions = IS_BETA && (
-    <>
-      <button className="link-btn" disabled={busy} onClick={() => setMode('email')}>Войти по почте</button>
-      <button className="link-btn" disabled={busy} onClick={() => setMode('register')}>Создать аккаунт</button>
-    </>
+  const accountActions = (
+    <div className="login-actions">
+      <button className="btn login-secondary" disabled={busy} onClick={() => setMode('email')}>
+        <Icon name="mail" size={20} /> Войти по почте
+      </button>
+      <p className="login-divider">Впервые здесь?</p>
+      <button className="btn login-register" disabled={busy} onClick={() => setMode('register')}>Создать аккаунт</button>
+    </div>
   )
 
   // Статус заявки «Запросить доступ» (над формами входа).
@@ -188,16 +190,15 @@ export default function LoginScreen({ onLogin, onInvite }) {
   )
 
   if (mode === 'loading') {
-    return <div className="screen center"><p className="muted">Загрузка…</p></div>
+    return <div key={mode} className="screen center"><p className="muted">Загрузка…</p></div>
   }
 
   if (mode === 'email' || mode === 'register') {
     return (
-      <div className="screen center">
+      <div key={mode} className="screen center">
         <div className="card login-card invite-card">
-          {mark}
-          <h1 className="title">{mode === 'register' ? 'Создать аккаунт' : 'Войти по почте'}</h1>
-          <EmailLoginForm mode={mode} onLogin={onLogin} onBack={goPick} />
+          <EmailLoginForm mode={mode} onLogin={onLogin} onBack={goPick}
+            onJoin={join.pending ? undefined : () => setMode('join')} />
         </div>
       </div>
     )
@@ -205,12 +206,10 @@ export default function LoginScreen({ onLogin, onInvite }) {
 
   if (mode === 'join') {
     return (
-      <div className="screen center">
+      <div key={mode} className="screen center">
         <div className="card login-card invite-card">
-          {mark}
-          <h1 className="title">Запросить доступ</h1>
           <JoinRequestForm
-            onBack={goPick}
+            onBack={() => setMode('register')}
             onSubmitted={(p) => { join.submitted(p); goPick() }}
           />
         </div>
@@ -220,9 +219,8 @@ export default function LoginScreen({ onLogin, onInvite }) {
 
   if (mode === 'forgot') {
     return (
-      <div className="screen center">
+      <div key={mode} className="screen center">
         <div className="card login-card invite-card">
-          {mark}
           <h1 className="title">Забыл PIN</h1>
           <ForgotPin onBack={goPick} onLogin={onLogin} />
         </div>
@@ -232,21 +230,17 @@ export default function LoginScreen({ onLogin, onInvite }) {
 
   if (mode === 'name') {
     return (
-      <div className="screen center">
+      <div key={mode} className="screen center">
         <div className="card login-card invite-card">
           {known.length > 0 && (
             <div className="login-pin-head"><BackButton disabled={busy} onClick={goPick} label="К списку" /></div>
           )}
-          {mark}
-          <h1 className="title">kachalka-app</h1>
-          <p className="muted login-sub">Введи логин и PIN</p>
+          <AppMark />
+          <h1 className="title login-heading">Вход в журнал</h1>
           {!busy && joinCard}
-          <NameLoginForm busy={busy} setBusy={setBusy} onLogin={onLogin} showError={showError} error={error} setError={setError} />
-          <div className="login-alt">
-            {emailActions}
-            <button className="link-btn" disabled={busy} onClick={() => { setError(''); setMode('forgot') }}>Забыл PIN?</button>
-            {!join.pending && <button className="link-btn" disabled={busy} onClick={() => { setError(''); setMode('join') }}>Запросить доступ</button>}
-          </div>
+          <NameLoginForm busy={busy} setBusy={setBusy} onLogin={onLogin} showError={showError}
+            error={error} setError={setError} onForgot={() => { setError(''); setMode('forgot') }} />
+          {accountActions}
         </div>
       </div>
     )
@@ -254,10 +248,10 @@ export default function LoginScreen({ onLogin, onInvite }) {
 
   if (mode === 'pick') {
     return (
-      <div className="screen center">
+      <div key={mode} className="screen center">
         <div className="card login-card">
-          {mark}
-          <h1 className="title">kachalka-app</h1>
+          <AppMark />
+          <h1 className="title login-heading">Вход в журнал</h1>
           {joinCard}
           <div className="user-list">
             {known.map((u) => (
@@ -267,11 +261,8 @@ export default function LoginScreen({ onLogin, onInvite }) {
               </button>
             ))}
           </div>
-          <div className="login-alt">
-            <button className="link-btn" onClick={() => { setError(''); setMode('name') }}>Войти в другую учетку</button>
-            {emailActions}
-            {!join.pending && <button className="link-btn" disabled={busy} onClick={() => { setError(''); setMode('join') }}>Запросить доступ</button>}
-          </div>
+          <button className="btn login-secondary full login-other" onClick={() => { setError(''); setMode('name') }}>Войти в другую учетку</button>
+          {accountActions}
         </div>
       </div>
     )
@@ -279,7 +270,7 @@ export default function LoginScreen({ onLogin, onInvite }) {
 
   // mode === 'pin'
   return (
-    <div className="screen center">
+    <div key={mode} className="screen center">
       <div className="card login-card">
         <div className="login-pin-head">
           <BackButton disabled={busy} onClick={goPick} label="Выбрать другого" />

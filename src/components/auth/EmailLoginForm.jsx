@@ -1,3 +1,4 @@
+import BackButton from '../ui/BackButton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { cancelEmailLogin, finishEmailLogin, LoginError, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
 import { storageGet, storageRemove, storageSet } from '../../lib/safeStorage.js'
@@ -15,7 +16,7 @@ function pendingProfile() {
 
 export const pendingEmailLogin = () => pendingProfile()?.mode ?? null
 
-export default function EmailLoginForm({ mode, onLogin, onBack }) {
+export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
   const [pendingAuthId, setPendingAuthId] = useState(() => {
     const pending = pendingProfile()
     return pending?.mode === mode ? pending.authId : null
@@ -121,6 +122,10 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
 
   return (
     <form className="invite-form" onSubmit={submit}>
+      <div className="login-form-head">
+        <BackButton label={step === 'code' ? 'Изменить почту' : 'Назад к входу'} disabled={busy} onClick={back} />
+        <h1 className="title">{creating ? 'Создать аккаунт' : 'Войти по почте'}</h1>
+      </div>
       {step === 'email' && (
         <label className="field">
           <span className="field-lab">Электронная почта</span>
@@ -153,16 +158,14 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
           {busy ? 'Подожди…' : action}
         </button>
       )}
-      <div className="login-alt">
-        {step === 'code' && (
-          <button className="link-btn" type="button" disabled={busy || wait > 0} onClick={() => run(send)}>
-            {wait > 0 ? `Отправить снова через ${wait} с` : 'Отправить код снова'}
-          </button>
-        )}
-        <button className="link-btn" type="button" disabled={busy} onClick={back}>
-          {step === 'code' ? 'Изменить почту' : 'Назад к входу'}
+      {step === 'code' && (
+        <button className="btn login-secondary" type="button" disabled={busy || wait > 0} onClick={() => run(send)}>
+          {wait > 0 ? `Отправить снова через ${wait} с` : 'Отправить код снова'}
         </button>
-      </div>
+      )}
+      {creating && step === 'email' && onJoin && (
+        <button className="btn login-secondary" type="button" disabled={busy} onClick={onJoin}>Запросить доступ</button>
+      )}
     </form>
   )
 }

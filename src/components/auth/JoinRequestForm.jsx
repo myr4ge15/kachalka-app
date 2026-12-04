@@ -1,3 +1,4 @@
+import BackButton from '../ui/BackButton.jsx'
 import { useState } from 'react'
 import { submitJoin, validateJoin, joinErrorText, NAME_MAX, ABOUT_MAX, JoinError } from '../../lib/joinRequest.js'
 import BusyText from '../ui/BusyText.jsx'
@@ -31,8 +32,12 @@ export default function JoinRequestForm({ onSubmitted, onBack }) {
 
   return (
     <form className="invite-form" onSubmit={submit} noValidate>
+      <div className="login-form-head">
+        <BackButton onClick={onBack} disabled={busy} />
+        <h1 className="title">Запросить доступ</h1>
+      </div>
       <p className="invite-lead">
-        Пока это приложение для закрытого круга лиц. Введи данные о себе — после одобрения владелец пришлет приглашение сюда же.
+        Владелец рассмотрит заявку. Ответ появится здесь.
       </p>
       <label className="field">
         <span className="field-lab">Как тебя зовут</span>
@@ -59,7 +64,6 @@ export default function JoinRequestForm({ onSubmitted, onBack }) {
       <button className="btn primary" type="submit" disabled={busy}>
         {busy ? <BusyText>Отправляю</BusyText> : 'Отправить заявку'}
       </button>
-      <button className="btn ghost" type="button" onClick={onBack} disabled={busy}>Назад</button>
     </form>
   )
 }

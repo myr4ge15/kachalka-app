@@ -113,9 +113,7 @@ async function submitEmailCode(page, action, email) {
   await page.getByRole('button', { name: 'Подтвердить код' }).click()
 }
 
-test.describe('почтовый вход на бете', () => {
-  test.skip(process.env.VITE_BETA !== '1', 'Форма пока доступна в бета-сборке')
-
+test.describe('почтовый вход', () => {
   test('новая регистрация открывает пустой журнал', async ({ page, context }) => {
     const { email, calls } = await setupEmailProfile(context)
     await submitEmailCode(page, 'Создать аккаунт', email)

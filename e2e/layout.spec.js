@@ -10,6 +10,34 @@ import { enterPin, tabbar, openTab, pickerItem, layoutProblems, seedAndLogin, sw
 const APP = '/kachalka-app/'
 const EXERCISE = 'Жим лежа (e2e)'
 
+test('вход на телефоне сохраняет размеры полей, переносит имя и открывает формы сверху', async ({ page, context }) => {
+  await switchableOnline(context)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(APP)
+  for (const label of ['Логин', 'PIN']) {
+    const field = page.getByLabel(label, { exact: true })
+    await expect(field).toHaveCSS('font-size', '16px')
+    await expect(field).toHaveCSS('height', '48px')
+  }
+  await expect(page.getByRole('button', { name: 'Запросить доступ' })).toHaveCount(0)
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.getByRole('button', { name: 'Создать аккаунт' }).click()
+  await page.getByRole('button', { name: 'Запросить доступ' }).click()
+  await expect(page.getByRole('heading', { name: 'Запросить доступ' })).toBeInViewport({ ratio: 1 })
+  expect(await page.locator('.screen.center').evaluate(el => el.scrollTop)).toBe(0)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(page.getByRole('button', { name: 'Отправить заявку' })).toBeInViewport({ ratio: 1 })
+
+  const user = await page.evaluate(async () => {
+    const { seedE2E } = await import('/kachalka-app/src/test/e2eSeed.js')
+    return seedE2E({ user: { id: 'long-name', name: 'Александра'.repeat(3), pin: '1234' } })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: user.name }).click()
+  await expect(page.getByRole('heading', { name: user.name })).toBeVisible()
+  expect(await page.locator('.screen.center').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+})
+
 test('после входа плашка наблюдателя реагирует на изменение личной базы прямо в Ленте', async ({ page, context }) => {
   await switchableOnline(context)
   await page.goto(APP)

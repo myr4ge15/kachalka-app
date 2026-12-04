@@ -4540,6 +4540,24 @@ html[data-sheet-open] .content { overflow-y: hidden; }
 .login-alt { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 14px; }
 .login-alt .link-btn { min-height: 44px; font-weight: 600; }
 .forgot-form .btn.ghost { margin-top: 0; }
+.login-card .title { overflow-wrap: anywhere; }
+.login-card .login-heading { text-transform: none; margin-bottom: 18px; }
+.login-card .admin-input, .login-card .pin-input { min-height: 48px; font-size: 16px; border-radius: var(--r-md); }
+.login-card input::placeholder, .login-card textarea::placeholder { color: var(--muted); opacity: 1; }
+.login-card .field-lab { font-size: var(--fs-label); }
+.login-credentials .field-lab { color: var(--text); font-weight: var(--fw-strong); }
+.login-credentials .login-pin-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.login-pin-label .field-lab { margin: 0; }
+.login-card .login-recovery { width: auto; min-height: 44px; padding: 6px 12px; font-size: var(--fs-label); }
+.login-actions { display: grid; gap: 10px; margin-top: 10px; }
+.login-card .btn { border-radius: var(--r-md); }
+.login-secondary, .login-recovery { background: var(--surface-2); }
+.login-register { background: transparent; border-color: var(--muted); }
+.login-other { margin-top: 12px; }
+.login-divider { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-size: var(--fs-label); color: var(--muted); }
+.login-divider::before, .login-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.login-form-head { display: flex; align-items: center; gap: 12px; }
+.login-form-head .title { text-align: left; margin: 0; }
 .forgot-form .login-alt { margin-top: 0; }
 .join-status {
   margin-top: 14px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--acc-soft);

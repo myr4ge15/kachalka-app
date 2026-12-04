@@ -5,7 +5,7 @@ import { onlyDigits } from '../../lib/text.js'
 // Вход по логину + PIN (новое устройство). Только онлайн: хэша учетки тут еще нет.
 // П4 (07.10.2026): поле одно — «Логин». Сервер ищет точный логин, а у учеток, где
 // логина еще нет, — старое имя (переходный период; потом этот путь выключат).
-export default function NameLoginForm({ onLogin, showError, error, setError, busy, setBusy }) {
+export default function NameLoginForm({ onLogin, showError, error, setError, busy, setBusy, onForgot }) {
   const [name, setName] = useState('')
   const [pin, setPin] = useState('')
 
@@ -28,19 +28,22 @@ export default function NameLoginForm({ onLogin, showError, error, setError, bus
   }
 
   return (
-    <form className="invite-form" onSubmit={submit} noValidate>
+    <form className="invite-form login-credentials" onSubmit={submit} noValidate>
       <div className="field">
-        <label className="sr-only" htmlFor="login-name">Логин</label>
+        <label className="field-lab" htmlFor="login-name">Логин</label>
         <input id="login-name" className="admin-input" type="text" maxLength={60} autoComplete="username"
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Логин"
+          autoCapitalize="none" autoCorrect="off" spellCheck={false}
           value={name} disabled={busy} onChange={(e) => { setName(e.target.value); setError('') }} />
       </div>
-      <label className="field">
-        <span className="sr-only">PIN</span>
-        <input className="pin-input" type="password" inputMode="numeric" maxLength={4}
-          autoComplete="current-password" placeholder="PIN" value={pin} disabled={busy}
+      <div className="field">
+        <div className="login-pin-label">
+          <label className="field-lab" htmlFor="login-pin">PIN</label>
+          <button type="button" className="btn login-recovery" disabled={busy} onClick={onForgot}>Забыл PIN?</button>
+        </div>
+        <input id="login-pin" className="admin-input" type="password" inputMode="numeric" maxLength={4}
+          autoComplete="current-password" value={pin} disabled={busy}
           onChange={(e) => { setPin(onlyDigits(e.target.value).slice(0, 4)); setError('') }} />
-      </label>
+      </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" type="submit" disabled={busy}>
         {busy ? 'Входим…' : 'Войти'}

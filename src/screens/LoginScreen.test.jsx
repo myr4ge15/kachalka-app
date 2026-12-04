@@ -46,7 +46,7 @@ afterEach(() => vi.clearAllMocks())
 const typePin = (digits) => { for (const d of digits) fireEvent.click(screen.getByRole('button', { name: d })) }
 
 describe('LoginScreen', () => {
-  it('на бете открывает оба почтовых сценария и сохраняет PIN-вход', async () => {
+  it('открывает оба почтовых сценария и сохраняет PIN-вход', async () => {
     build.beta = true
     render(<LoginScreen onLogin={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Войти по почте' }))
@@ -68,12 +68,25 @@ describe('LoginScreen', () => {
     typePin('45')
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('u1', '1245', expect.objectContaining({ timeoutMs: expect.any(Number) })))
   })
+
+  it('на новом телефоне заявка возвращает к регистрации, а восстановление доступно у PIN', async () => {
+    vi.mocked(auth.knownAccounts).mockResolvedValue([])
+    render(<LoginScreen onLogin={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Создать аккаунт' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Запросить доступ' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Назад' }))
+    expect(screen.getByRole('heading', { name: 'Создать аккаунт' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Забыл PIN?' }))
+    expect(screen.getByRole('heading', { name: 'Забыл PIN' })).toBeVisible()
+  })
   it('пикер показывает только учетки устройства', async () => {
     render(<LoginScreen onLogin={() => {}} />)
     expect(await screen.findByText('Дима')).toBeInTheDocument()
     expect(screen.queryByText('Чужой')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Войти по почте' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Создать аккаунт' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Войти по почте' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Создать аккаунт' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Запросить доступ' })).not.toBeInTheDocument()
     expect(auth.knownAccounts).toHaveBeenCalledWith([{ id: 'u1', name: 'Дима' }, { id: 'u9', name: 'Чужой' }])
   })
 
@@ -236,7 +249,8 @@ describe('LoginScreen', () => {
   it('«Запросить доступ»: форма → заявка отправлена, кнопка исчезает', async () => {
     vi.mocked(join.submitJoin).mockResolvedValue({ id: 'r1', secret: 's', name: 'Вася', at: 1 })
     render(<LoginScreen onLogin={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Запросить доступ' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Создать аккаунт' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Запросить доступ' }))
     fireEvent.change(screen.getByLabelText('Как тебя зовут'), { target: { value: 'Вася' } })
     fireEvent.change(screen.getByLabelText('Пара слов о себе'), { target: { value: 'друг Димы' } })
     fireEvent.click(screen.getByRole('button', { name: 'Отправить заявку' }))
@@ -269,6 +283,7 @@ describe('LoginScreen', () => {
     const onInvite = vi.fn()
     render(<LoginScreen onLogin={vi.fn()} onInvite={onInvite} />)
     await waitFor(() => expect(join.clearPending).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
     expect(screen.getByRole('button', { name: 'Запросить доступ' })).toBeInTheDocument()
     expect(onInvite).not.toHaveBeenCalled()
   })
