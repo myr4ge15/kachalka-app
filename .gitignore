@@ -5,7 +5,6 @@ dist-domain/
 *.local
 .env
 .env.*
-!.env.example
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
@@ -28,7 +27,6 @@ blob-report/
 # docs/guides/приватный-репо.md). В docs/ публичны только «Быстрый старт» и скриншоты README —
 # остальное скрыто целиком (v6.16.0; раньше — списком имен, и часть доков была не прикрыта).
 docs/*
-!docs/quick-start.md
 !docs/screenshots/
 # Рабочие инструкции агентов (Codex — AGENTS.md, Claude — CLAUDE.md) — тоже в приватном репозитории
 # (19.10.2026): там серверные каноны и устройство защиты. Прежние версии остались в истории этого репо.
