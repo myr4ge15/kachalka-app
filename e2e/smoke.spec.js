@@ -102,6 +102,7 @@ test('вход → запись тренировки → она в истори�
   await saveButton(page).click()
   await expect(start).toHaveAccessibleDescription(/Начало тренировки в будущем/)
   await expect(benchSet.locator('input').nth(1)).toHaveValue('8')
+  await page.locator('.content').evaluate(el => el.scrollTo({ top: 0, behavior: 'instant' }))
   await page.screenshot({ path: 'desk-previews/workout-start.png' })
   await start.fill('07:15')
   await saveButton(page).click()

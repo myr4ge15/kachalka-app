@@ -1,7 +1,8 @@
 import BackButton from '../ui/BackButton.jsx'
 import EmailPinSetupForm from './EmailPinSetupForm.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { cancelEmailLogin, finishEmailLogin, LoginError, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
+import { cancelEmailLogin, finishEmailLogin, LoginError, resetPinByEmail, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
+import NewPinFields, { newPinProblem } from '../recovery/NewPinFields.jsx'
 import { storageGet, storageRemove, storageSet } from '../../lib/safeStorage.js'
 import { onlyDigits } from '../../lib/text.js'
 
@@ -17,7 +18,7 @@ function pendingProfile() {
 
 export const pendingEmailLogin = () => pendingProfile()?.mode ?? null
 
-export default function EmailLoginForm({ mode, onLogin, onBack }) {
+export default function EmailLoginForm({ mode, onLogin, onBack, backLabel = 'Назад к входу' }) {
   const [pendingAuthId, setPendingAuthId] = useState(() => {
     const pending = pendingProfile()
     return pending?.mode === mode ? pending.authId : null
@@ -25,12 +26,15 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
   const [step, setStep] = useState(() => pendingAuthId ? 'finish' : 'email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
+  const [pin, setPin] = useState('')
+  const [pin2, setPin2] = useState('')
   const [wait, setWait] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const working = useRef(false)
   const resendAt = useRef(0)
   const creating = mode === 'register'
+  const resetting = mode === 'reset'
 
   useEffect(() => {
     if (wait === 0) return
@@ -89,6 +93,12 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
   function submit(event) {
     event.preventDefault()
     if (step === 'email') return run(send)
+    if (step === 'code' && resetting) return run(async () => {
+      const problem = newPinProblem(pin, pin2)
+      if (problem) { setError(problem); return }
+      const user = await resetPinByEmail(email.trim(), code, pin)
+      try { await onLogin(user) } catch { setError('PIN сменен. Вернись к входу и войди с новым PIN.') }
+    })
     if (step === 'code') {
       return run(async () => {
         const authId = await verifyEmailCode(email.trim(), code)
@@ -110,6 +120,8 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
     if (working.current) return
     if (step === 'code') {
       setStep('email')
+      setPin('')
+      setPin2('')
       setError('')
       return
     }
@@ -129,15 +141,15 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
 
   const action = {
     email: 'Отправить код',
-    code: 'Подтвердить код',
+    code: resetting ? 'Сохранить PIN и войти' : 'Подтвердить код',
     finish: 'Продолжить вход',
   }[step]
 
   return (
     <form className="invite-form" onSubmit={submit}>
       <div className="login-form-head">
-        <BackButton label={step === 'code' ? 'Изменить почту' : 'Назад к входу'} disabled={busy} onClick={back} />
-        <h1 className="title">{creating ? 'Создать аккаунт' : 'Войти по почте'}</h1>
+        <BackButton label={step === 'code' ? 'Изменить почту' : backLabel} disabled={busy} onClick={back} />
+        <h1 className="title">{resetting ? 'Сброс PIN по почте' : creating ? 'Создать аккаунт' : 'Войти по почте'}</h1>
       </div>
       {step === 'email' && (
         <label className="field">
@@ -148,13 +160,16 @@ export default function EmailLoginForm({ mode, onLogin, onBack }) {
       )}
       {step === 'code' && (
         <>
-          <p className="muted invite-note" role="status">Проверь почту {email.trim()} и введи код из письма.</p>
+          <p className="muted invite-note" role="status">
+            {creating ? `Проверь почту ${email.trim()} и введи код из письма.` : 'Если на эту почту зарегистрирован аккаунт, придёт письмо с кодом.'}
+          </p>
           <label className="field">
             <span className="field-lab">Код из письма</span>
             <input className="admin-input" type="text" inputMode="numeric" autoComplete="one-time-code"
               required pattern="[0-9]{8}" value={code} disabled={busy}
               onChange={(event) => setCode(onlyDigits(event.target.value, 8))} />
           </label>
+          {resetting && <NewPinFields pin={pin} pin2={pin2} onPin={setPin} onPin2={setPin2} disabled={busy} />}
         </>
       )}
       {step === 'name' && <p className="muted invite-note">Для этой почты еще нет профиля. Вернись назад и выбери «Создать аккаунт».</p>}

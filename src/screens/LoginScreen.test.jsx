@@ -259,7 +259,7 @@ describe('LoginScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Прислать ссылку в Telegram' }))
     expect(await screen.findByText(/бот уже прислал ссылку/)).toBeInTheDocument()
     expect(auth.requestPinReset).toHaveBeenCalledWith('masha')
-    fireEvent.click(screen.getByRole('button', { name: 'К входу' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
     expect(await screen.findByRole('button', { name: /Дима/ })).toBeInTheDocument()
   })
 })

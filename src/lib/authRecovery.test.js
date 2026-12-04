@@ -61,6 +61,20 @@ describe('«Забыл PIN» — Edge pin-reset', () => {
     await expect(auth.requestPinReset('masha')).rejects.toMatchObject({ code: 'network' })
   })
 
+  it('почтовый сброс открывает тот же профиль и обновляет офлайн-PIN', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, { ...OK, user: { ...OK.user, emailLogin: true } }))
+    expect(await auth.resetPinByEmail('member@example.test', '01234567', '4826')).toEqual({ ...OK.user, emailLogin: true })
+    expect(sent()).toEqual({ email: 'member@example.test', code: '01234567', pin: '4826' })
+    expect(meta.get('pin_u7')).toMatchObject({ pin_hash: 'hash-4826', emailLogin: true })
+  })
+
+  it.each([[401, 'invalid'], [409, 'unavailable'], [429, 'locked'], [502, 'reset_login_failed'], [503, 'server']])(
+    'почтовый сброс при HTTP %i оставляет сессию закрытой', async (status, code) => {
+      fetchMock.mockResolvedValueOnce(res(status, status === 502 ? { error: code } : {}))
+      await expect(auth.resetPinByEmail('member@example.test', '01234567', '4826')).rejects.toMatchObject({ code })
+      expect(setSession).not.toHaveBeenCalled()
+    })
+
   it('проверка ссылки', async () => {
     fetchMock.mockResolvedValueOnce(res(200, { status: 'invalid' }))
     expect(await auth.checkPinReset(T)).toBe('invalid')

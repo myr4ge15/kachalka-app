@@ -21,7 +21,7 @@ import Icon from '../components/ui/Icon.jsx'
 //   • Новое устройство (или другой человек) — «Войти по имени»: имя + PIN, онлайн.
 //     Сервер прощает регистр, пробелы и знаки и узнает однозначное начало имени.
 //   • «Забыть на этом устройстве» — убрать учетку из пикера (на экране PIN).
-//   • «Забыл PIN?» (П1, v6.18.0) — ссылка от бота в Telegram или код восстановления
+//   • «Забыл PIN?» — сброс по почте, ссылка от бота в Telegram или код восстановления
 //     (components/recovery/ForgotPin.jsx), без админа.
 // Сколько ждать сервер при входе с пикера, прежде чем открыть приложение по кэшу.
 const LOGIN_ONLINE_TIMEOUT_MS = 8000
@@ -186,7 +186,6 @@ export default function LoginScreen({ onLogin }) {
     return (
       <div key={mode} className="screen center">
         <div className="card login-card invite-card">
-          <h1 className="title">Забыл PIN</h1>
           <ForgotPin onBack={goPick} onLogin={onLogin} />
         </div>
       </div>

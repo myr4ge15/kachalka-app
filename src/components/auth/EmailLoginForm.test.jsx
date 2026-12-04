@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import EmailLoginForm, { pendingEmailLogin } from './EmailLoginForm.jsx'
-import { cancelEmailLogin, finishEmailLogin, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
+import { cancelEmailLogin, finishEmailLogin, resetPinByEmail, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
 
 vi.mock('../../lib/auth.js', () => ({
   sendEmailCode: vi.fn(),
+  resetPinByEmail: vi.fn(),
   verifyEmailCode: vi.fn(),
   finishEmailLogin: vi.fn(),
   cancelEmailLogin: vi.fn(),
@@ -46,6 +47,27 @@ it('при повторном входе передает профиль без 
   expect(verifyEmailCode).toHaveBeenCalledWith(email, '01234567')
   expect(finishEmailLogin).toHaveBeenCalledWith('auth-id', undefined)
   expect(pendingEmailLogin()).toBeNull()
+})
+
+it('при сбросе просит код и новый PIN, затем открывает прежний профиль', async () => {
+  const onLogin = vi.fn()
+  resetPinByEmail.mockResolvedValue(user)
+  render(<EmailLoginForm mode="reset" onLogin={onLogin} />)
+  fill('Электронная почта', email)
+  fireEvent.click(button('Отправить код'))
+  await screen.findByLabelText('Код из письма')
+  fill('Код из письма', '01234567')
+  fill('Новый PIN — 4 цифры', '4826')
+  fill('Новый PIN еще раз', '4827')
+  fireEvent.click(button('Сохранить PIN и войти'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('PIN и повтор не совпадают.')
+  expect(resetPinByEmail).not.toHaveBeenCalled()
+  fill('Новый PIN еще раз', '4826')
+  fireEvent.click(button('Сохранить PIN и войти'))
+  await waitFor(() => expect(onLogin).toHaveBeenCalledWith(user))
+  expect(sendEmailCode).toHaveBeenCalledWith(email, false)
+  expect(resetPinByEmail).toHaveBeenCalledWith(email, '01234567', '4826')
+  expect(verifyEmailCode).not.toHaveBeenCalled()
 })
 
 it('оставляет форму кода на месте, пока профиль загружается', async () => {
@@ -151,6 +173,7 @@ it('после минуты кнопка повторной отправки з�
     render(<EmailLoginForm mode="email" />)
     fill('Электронная почта', email)
     await act(async () => fireEvent.click(button('Отправить код')))
+    expect(screen.getByRole('status')).toHaveTextContent('Если на эту почту зарегистрирован аккаунт, придёт письмо с кодом.')
     vi.setSystemTime(Date.now() + 60_000)
     await act(async () => vi.advanceTimersByTimeAsync(1_000))
     await act(async () => fireEvent.click(button('Отправить код снова')))

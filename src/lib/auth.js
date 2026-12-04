@@ -413,6 +413,21 @@ export async function requestPinReset(login) {
   return true
 }
 
+export async function resetPinByEmail(email, code, pin) {
+  const generation = authGeneration
+  const res = await fetchWithTimeout((import.meta.env.VITE_SUPABASE_URL ?? '') + '/functions/v1/email-pin-reset', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', apikey: ANON, authorization: `Bearer ${ANON}` },
+    body: JSON.stringify({ email, code, pin }),
+  })
+  const body = await res.json()
+  if (res.status === 409) throw new LoginError('unavailable', 'Для этой почты сброс PIN недоступен. Попробуй «Войти по почте».')
+  if (res.status === 401) throw new LoginError('invalid', 'Код не подошел или истек. Запроси новый код.')
+  if (body?.error === 'reset_login_failed') throw new LoginError('reset_login_failed', 'PIN сменен. Войди с новым PIN.')
+  if (res.status !== 429 && !res.ok) throw new LoginError('server', 'Не удалось подтвердить сброс. Попробуй войти с новым PIN или запроси новый код.')
+  return adoptReset(res, body, pin, () => generation !== authGeneration)
+}
+
 // Жива ли ссылка сброса: 'ok' | 'invalid'.
 export async function checkPinReset(token) {
   const { res, body } = await callReset({ action: 'check', token })

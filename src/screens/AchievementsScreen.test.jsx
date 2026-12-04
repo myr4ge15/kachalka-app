@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import AchievementsScreen from './AchievementsScreen.jsx'
 import { backfillBadges } from '../db/badges.js'
+import { PERSONAL_BADGES } from '../lib/personalBadges.js'
 
 // Расчет бейджей — lib/badges.js и db/badges.js (свои тесты). Здесь — отрисовка вида.
 const mocks = vi.hoisted(() => ({ view: undefined }))
@@ -52,6 +53,19 @@ describe('AchievementsScreen', () => {
     expect(off.querySelector('.ach-desc')).toHaveTextContent('Полсотни')
     expect(off).toHaveTextContent('12 / 50')
     expect(off.querySelector('.ach-pb i').style.width).toBe('24%')
+  })
+
+  it('переход к личному достижению фокусирует карточку с условием и названием упражнения', () => {
+    const def = PERSONAL_BADGES.find(badge => badge.id === 'encore')
+    const exerciseName = 'Жим штанги стоя'
+    mocks.view = { ...VIEW, cats: [{ ...VIEW.cats[0], badges: [
+      { def, done: true, at: '2026-12-03T12:00:00Z', exerciseName },
+    ] }] }
+    render(<AchievementsScreen user={{ id: 'me' }} targetId={def.id} />)
+    const card = document.activeElement
+    expect(card).toHaveTextContent(def.name)
+    expect(card.querySelector('.ach-desc')).toHaveTextContent(def.desc)
+    expect(card.querySelector('strong')).toHaveTextContent(exerciseName)
   })
 
   it('сбой разметки не роняет экран; «назад» работает', () => {
