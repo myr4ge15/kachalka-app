@@ -12,7 +12,7 @@
 // src/test/e2eSeed.js (грузится в странице через vite dev-сервер).
 // ============================================================================
 import { test, expect } from '@playwright/test'
-import { enterPin, tabbar, openTab, pickerItem, saveButton } from './helpers.js'
+import { enterPin, tabbar, openTab, pickerItem, saveButton, seedAndLogin, switchableOnline } from './helpers.js'
 
 // Карточка тренировки в списке: кнопка с названием упражнения (свежая — первая).
 const historyCard = (page) => page.getByRole('button').filter({ hasText: EXERCISE }).first()
@@ -22,6 +22,7 @@ const EXERCISE = 'Жим лежа (e2e)'
 const SECOND_EXERCISE = 'Подтягивания (e2e)'
 
 test('вход → запись тренировки → она в истории после перезагрузки', async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'))
   await context.addInitScript(() => {
     Object.defineProperty(window.navigator, 'onLine', { get: () => false, configurable: true })
   })
@@ -69,7 +70,6 @@ test('вход → запись тренировки → она в истори�
   // классу: разметка кнопки меняется с редизайном, подпись — нет. Десктопная
   // «+ Добавить тренировку» на мобиле скрыта.
   await page.getByRole('button', { name: 'Записать тренировку' }).click()
-  await page.getByLabel('Время начала тренировки').fill('07:15')
   
   await page.getByRole('button', { name: 'Добавить упражнение' }).click()
   await pickerItem(page, EXERCISE).click()
@@ -97,6 +97,13 @@ test('вход → запись тренировки → она в истори�
   await benchSet.locator('input').first().fill('60')   // вес
   await benchSet.locator('input').nth(1).fill('8')     // повторы
 
+  const start = page.getByLabel('Время начала тренировки')
+  await start.fill('23:59')
+  await saveButton(page).click()
+  await expect(start).toHaveAccessibleDescription(/Начало тренировки в будущем/)
+  await expect(benchSet.locator('input').nth(1)).toHaveValue('8')
+  await page.screenshot({ path: 'desk-previews/workout-start.png' })
+  await start.fill('07:15')
   await saveButton(page).click()
 
   // Локальное сохранение сразу показывает итог поверх Истории — сеть выключена.
@@ -206,4 +213,30 @@ test('вход → запись тренировки → она в истори�
     return [at(-6), at(-2), at(rect.height / 2)]
   })
   expect(hits).toEqual([null, null, 1])
+})
+
+test('личные достижения выделяют упражнение у полученного значка и цели', async ({ page, context }) => {
+  await switchableOnline(context)
+  await context.route(/supabase\.co/, route => route.abort())
+  const user = await seedAndLogin(page)
+  const exerciseName = 'Жим гантелей на наклонной скамье'
+  await page.evaluate(async ({ userId, name }) => {
+    const { saveWorkout } = await import('/kachalka-app/src/db/repo.js')
+    const exercise = { id: 'incline', name, muscle_group: 'грудь', metric: 'weight' }
+    for (const [day, weight] of [['01', 15], ['02', 20], ['03', 20]]) {
+      await saveWorkout({ user_id: userId, performed_at: `2026-12-${day}T10:00:00Z`, entries: [{ exercise, sets: [{ weight, reps: 8 }] }] })
+    }
+  }, { userId: user.id, name: exerciseName })
+  await page.getByRole('button', { name: 'Открыть профиль' }).click()
+  await page.getByRole('button', { name: /Достижения/ }).click()
+  for (const title of ['На бис', 'Коронный номер']) {
+    const card = page.locator('.ach-badge').filter({ has: page.getByText(title, { exact: true }) })
+    const exercise = card.getByText(exerciseName, { exact: true })
+    await expect(exercise).toBeVisible()
+    const description = await card.locator('.ach-desc').boundingBox()
+    expect((await exercise.boundingBox()).y).toBeGreaterThan(description.y + description.height + 4)
+    expect(await exercise.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  await page.getByText('Личные достижения', { exact: false }).last().evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await page.screenshot({ path: 'desk-previews/achievement-exercise.png' })
 })

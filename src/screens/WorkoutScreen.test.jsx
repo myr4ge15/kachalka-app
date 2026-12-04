@@ -488,6 +488,37 @@ describe('WorkoutScreen', () => {
     entries: [{ exercise_id: 'bench', exercise: draft[0].exercise, sets: [{ weight: 60, reps: 8 }] }],
   })
 
+  it.each(['новая', 'правка'])('%s: будущее начало блокирует запись, после исправления подходы сохраняются', async (mode) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 4, 12, 30))
+      writeDraft('workout_draft_new_u1', draft)
+      vi.mocked(getWorkout).mockResolvedValue({ ...existing(), performed_at: '2026-12-04' })
+      render(<WorkoutScreen user={user} workoutId={mode === 'правка' ? 'w1' : undefined} />)
+      const time = await screen.findByLabelText('Время начала тренировки')
+      const save = screen.getByRole('button', { name: 'Сохранить (1)' })
+      fireEvent.change(time, { target: { value: '12:31' } })
+      fireEvent.click(save)
+      expect(saveWorkout).not.toHaveBeenCalled()
+      expect(time).toHaveFocus()
+      expect(time).toHaveAccessibleDescription(/Начало тренировки в будущем/)
+      if (mode === 'правка') {
+        fireEvent.change(screen.getByLabelText('Дата тренировки'), { target: { value: '2026-12-03' } })
+      } else {
+        fireEvent.change(time, { target: { value: '12:30' } })
+      }
+      expect(time).not.toHaveAttribute('aria-invalid')
+      fireEvent.click(save)
+      await waitFor(() => expect(saveWorkout).toHaveBeenCalledOnce())
+      const [workout] = vi.mocked(saveWorkout).mock.calls[0]
+      expect(workout.performed_at).toBe((mode === 'правка'
+        ? new Date(2026, 11, 3, 12, 31) : new Date(2026, 11, 4, 12, 30)).toISOString())
+      expect(workout.entries[0].sets[0]).toMatchObject({ weight: 60, reps: 8 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('правка существующей тренировки переживает уход с экрана и перемонтирование', async () => {
     vi.mocked(getWorkout).mockResolvedValue(existing())
     const first = render(<WorkoutScreen user={user} workoutId="w1" />)

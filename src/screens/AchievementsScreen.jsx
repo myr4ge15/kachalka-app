@@ -78,7 +78,7 @@ export default function AchievementsScreen({ user, onBack, targetId }) {
                         У полученных тоже (fb_8b4685cc): ряд тянется по самой высокой плитке, и без
                         описания полученная оставалась пустой наполовину. */}
                     {b.def.desc && <div className="ach-desc">{b.def.desc}</div>}
-                    {b.exerciseName && <div className="ach-desc">{b.exerciseName}</div>}
+                    {b.exerciseName && <strong className="ach-exercise">{b.exerciseName}</strong>}
                     {b.done ? (
                       <div className="ach-dt">
                         {b.at ? fmtWhen(b.at) : 'получено'}

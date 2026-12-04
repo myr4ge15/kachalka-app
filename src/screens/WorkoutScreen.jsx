@@ -90,6 +90,9 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
     onLoadError: (text) => setMessage({ type: 'error', text }),
   })
   const { entries, setEntries, feels, setFeels, performedAt, setPerformedAt, loading, editRestored } = draft
+  const startInput = useRef(null)
+  const [rejectedStart, setRejectedStart] = useState(null)
+  const showStartError = rejectedStart !== null && rejectedStart === performedAt
   // Перестановка за ручку, как в редакторе шаблонов. Раскрытая карточка на время жеста сворачивается
   // в строку — тащить высокую карточку неудобно; активной она остается.
   const [dragFolded, setDragFolded] = useState(null)
@@ -456,6 +459,14 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
 
   async function save() {
     if (!canSave) return
+    // Старые записи содержат только местный день. Сравниваем часы, только если они заданы.
+    const now = new Date()
+    if (performedAt.includes('T') ? new Date(performedAt) > now : performedAt > localYmd(now)) {
+      setRejectedStart(performedAt)
+      startInput.current?.focus()
+      return
+    }
+    setRejectedStart(null)
     setSaving(true)
     setMessage(null)
     try {
@@ -646,10 +657,14 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
             <DateField performedAt={performedAt} onChange={setPerformedAt} />
             <label className="date-chip">
               Начало {workoutStartTime(performedAt)}
-              <input type="time" aria-label="Время начала тренировки" required value={workoutStartTime(performedAt)}
+              <input ref={startInput} type="time" aria-label="Время начала тренировки" required value={workoutStartTime(performedAt)}
+                aria-invalid={showStartError || undefined} aria-describedby={showStartError ? 'workout-start-error' : undefined}
                 onChange={e => { if (e.target.value) setPerformedAt(withStartTime(performedAt, e.target.value)) }} />
             </label>
           </div>}
+          {showStartError && <p id="workout-start-error" className="wk-start-error" role="alert">
+            Начало тренировки в будущем. Проверь дату и время.
+          </p>}
         </div>
         {isNew && entries.length > 0 && !clearArm && (
           <button className="wk-clear" disabled={saving} onClick={() => setClearArm(true)}>

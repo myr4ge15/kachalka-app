@@ -137,6 +137,14 @@ jobs:
           E2E_PWA: ${{ matrix.suite == 'pwa' && '1' || '' }}
         run: npm run test:e2e -- ${{ matrix.args }}
 
+      - name: Снимки мобильных сценариев
+        if: startsWith(matrix.suite, 'chromium') && hashFiles('desk-previews/*.png') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: desk-previews-${{ matrix.suite }}
+          path: desk-previews/*.png
+          retention-days: 7
+
       - name: Beta email registration and login (Playwright)
         if: matrix.suite == 'chromium-1'
         env:
