@@ -24,6 +24,40 @@ function fillCode({ login = 'masha', code = 'abcd efgh jkmn pqrs', pin = '4826',
 }
 
 describe('ForgotPin', () => {
+  it('из восстановления можно открыть почту и вернуться шевроном к входу', async () => {
+    const onBack = vi.fn()
+    render(<ForgotPin initialLogin="masha" onBack={onBack} onLogin={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить PIN по почте' }))
+    expect(screen.getByRole('heading', { name: 'Сброс PIN по почте' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к восстановлению' }))
+    expect(screen.getByLabelText('Логин')).toHaveValue('masha')
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
+    expect(onBack).toHaveBeenCalledOnce()
+  })
+
+  it('после запроса ссылки можно выбрать код или вернуться к Telegram', async () => {
+    auth.requestPinReset.mockResolvedValueOnce(true)
+    render(<ForgotPin initialLogin="masha" onBack={vi.fn()} onLogin={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Прислать ссылку в Telegram' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ввести код' }))
+    expect(screen.getByLabelText('Код восстановления')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Через Telegram' }))
+    expect(screen.getByLabelText('Логин')).toHaveValue('masha')
+  })
+
+  it('шеврон доступен, если PIN сменен, а журнал не открылся', async () => {
+    auth.resetPinByCode.mockResolvedValueOnce(USER)
+    auth.createRecoveryCode.mockResolvedValueOnce(null)
+    const onBack = vi.fn()
+    render(<ForgotPin onBack={onBack} onLogin={vi.fn().mockRejectedValueOnce(new Error())} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Нет Telegram? Восстановить кодом' }))
+    fillCode()
+    fireEvent.click(screen.getByRole('button', { name: 'Сменить PIN и войти' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('PIN сменен')
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
+    expect(onBack).toHaveBeenCalledOnce()
+  })
+
   it('пока отправляется ссылка, повторная отправка ничего не делает; неизвестный сбой виден', async () => {
     const request = Promise.withResolvers()
     vi.mocked(auth.requestPinReset).mockReturnValueOnce(request.promise)
