@@ -22,11 +22,11 @@ test('вход на телефоне сохраняет размеры поле�
   await expect(page.getByRole('button', { name: 'Запросить доступ' })).toHaveCount(0)
   await page.setViewportSize({ width: 667, height: 375 })
   await page.getByRole('button', { name: 'Создать аккаунт' }).click()
-  await page.getByRole('button', { name: 'Запросить доступ' }).click()
-  await expect(page.getByRole('heading', { name: 'Запросить доступ' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Запросить доступ' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Создать аккаунт' })).toBeInViewport({ ratio: 1 })
   expect(await page.locator('.screen.center').evaluate(el => el.scrollTop)).toBe(0)
   await page.setViewportSize({ width: 320, height: 568 })
-  await expect(page.getByRole('button', { name: 'Отправить заявку' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Отправить код' })).toBeInViewport({ ratio: 1 })
 
   const user = await page.evaluate(async () => {
     const { seedE2E } = await import('/kachalka-app/src/test/e2eSeed.js')

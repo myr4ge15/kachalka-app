@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Экран входа (v6.12.0): пикер — только учетки устройства, вход по имени,
-// «Забыть на этом устройстве», статус заявки «Запросить доступ». Список участников
+// «Забыть на этом устройстве». Список участников
 // экран больше не запрашивает (кто случайно открыл ссылку, круг не видит).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -30,7 +30,7 @@ vi.mock('../lib/auth.js', () => {
 })
 vi.mock('../lib/joinRequest.js', async (orig) => {
   const real = await orig()
-  return { ...real, loadPending: vi.fn(() => null), savePending: vi.fn(), clearPending: vi.fn(), pollJoin: vi.fn(), submitJoin: vi.fn() }
+  return { ...real, loadPending: vi.fn(() => null), pollJoin: vi.fn() }
 })
 
 const DIMA = { id: 'u1', name: 'Дима', role: 'member' }
@@ -69,13 +69,17 @@ describe('LoginScreen', () => {
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('u1', '1245', expect.objectContaining({ timeoutMs: expect.any(Number) })))
   })
 
-  it('на новом телефоне заявка возвращает к регистрации, а восстановление доступно у PIN', async () => {
+  it('на новом телефоне регистрация идет по почте даже при сохраненной старой заявке', async () => {
     vi.mocked(auth.knownAccounts).mockResolvedValue([])
+    vi.mocked(join.loadPending).mockReturnValue({ id: 'old', secret: 's', name: 'Вася' })
     render(<LoginScreen onLogin={vi.fn()} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Создать аккаунт' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Запросить доступ' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Назад' }))
-    expect(screen.getByRole('heading', { name: 'Создать аккаунт' })).toBeVisible()
+    const register = await screen.findByRole('button', { name: 'Создать аккаунт' })
+    expect(screen.queryByText('Заявка отправлена')).toBeNull()
+    expect(join.loadPending).not.toHaveBeenCalled()
+    fireEvent.click(register)
+    expect(screen.getByLabelText('Электронная почта')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Запросить доступ' })).toBeNull()
+    expect(join.pollJoin).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
     fireEvent.click(screen.getByRole('button', { name: 'Забыл PIN?' }))
     expect(screen.getByRole('heading', { name: 'Забыл PIN' })).toBeVisible()
@@ -246,81 +250,8 @@ describe('LoginScreen', () => {
     expect(await screen.findByLabelText('Логин')).toBeInTheDocument()
   })
 
-  it('«Запросить доступ»: форма → заявка отправлена, кнопка исчезает', async () => {
-    vi.mocked(join.submitJoin).mockResolvedValue({ id: 'r1', secret: 's', name: 'Вася', at: 1 })
-    render(<LoginScreen onLogin={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Создать аккаунт' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Запросить доступ' }))
-    fireEvent.change(screen.getByLabelText('Как тебя зовут'), { target: { value: 'Вася' } })
-    fireEvent.change(screen.getByLabelText('Пара слов о себе'), { target: { value: 'друг Димы' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Отправить заявку' }))
-    expect(await screen.findByText('Заявка отправлена')).toBeInTheDocument()
-    expect(join.submitJoin).toHaveBeenCalledWith({ name: 'Вася', about: 'друг Димы', tg: '', website: '' })
-    expect(screen.queryByRole('button', { name: 'Запросить доступ' })).not.toBeInTheDocument()
-  })
-
-  it('заявку одобрили — экран отдает токен приглашения и запоминает его', async () => {
-    vi.mocked(join.loadPending).mockReturnValue({ id: 'r1', secret: 's', name: 'Вася' })
-    vi.mocked(join.pollJoin).mockResolvedValue({ status: 'approved', token: 'TOKEN' })
-    const onInvite = vi.fn()
-    render(<LoginScreen onLogin={() => {}} onInvite={onInvite} />)
-    await waitFor(() => expect(onInvite).toHaveBeenCalledWith('TOKEN'))
-    expect(join.savePending).toHaveBeenCalledWith({ id: 'r1', secret: 's', name: 'Вася', token: 'TOKEN' })
-    expect(await screen.findByRole('button', { name: 'Зарегистрироваться' })).toBeInTheDocument()
-  })
-
-  it('заявку отклонили — сообщение, локальная заявка стерта', async () => {
-    vi.mocked(join.loadPending).mockReturnValue({ id: 'r1', secret: 's', name: 'Вася' })
-    vi.mocked(join.pollJoin).mockResolvedValue({ status: 'declined' })
-    render(<LoginScreen onLogin={() => {}} />)
-    expect(await screen.findByText(/не принял заявку/)).toBeInTheDocument()
-    expect(join.clearPending).toHaveBeenCalled()
-  })
-
-  it('недействительную заявку убирает без приглашения', async () => {
-    vi.mocked(join.loadPending).mockReturnValue({ id: 'r1', secret: 's', name: 'Вася' })
-    vi.mocked(join.pollJoin).mockResolvedValue({ status: 'invalid' })
-    const onInvite = vi.fn()
-    render(<LoginScreen onLogin={vi.fn()} onInvite={onInvite} />)
-    await waitFor(() => expect(join.clearPending).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
-    expect(screen.getByRole('button', { name: 'Запросить доступ' })).toBeInTheDocument()
-    expect(onInvite).not.toHaveBeenCalled()
-  })
-
-  it('заявка ждет — экран переспрашивает сам и открывает регистрацию без «Проверить»', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      vi.mocked(join.loadPending).mockReturnValue({ id: 'r1', secret: 's', name: 'Вася' })
-      vi.mocked(join.pollJoin).mockResolvedValue({ status: 'new' })
-      const onInvite = vi.fn()
-      render(<LoginScreen onLogin={() => {}} onInvite={onInvite} />)
-      expect(await screen.findByText('Заявка отправлена')).toBeInTheDocument()
-      await waitFor(() => expect(join.pollJoin).toHaveBeenCalledTimes(1))
-      vi.mocked(join.pollJoin).mockResolvedValue({ status: 'approved', token: 'TOKEN' })
-      await vi.advanceTimersByTimeAsync(5_000)
-      await waitFor(() => expect(onInvite).toHaveBeenCalledWith('TOKEN'))
-      expect(join.pollJoin).toHaveBeenCalledTimes(2)
-      // Токен получен — дальше не спрашиваем.
-      await vi.advanceTimersByTimeAsync(60_000)
-      expect(join.pollJoin).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('заявка ждет — при возврате в приложение проверяет сразу', async () => {
-    vi.mocked(join.loadPending).mockReturnValue({ id: 'r1', secret: 's', name: 'Вася' })
-    vi.mocked(join.pollJoin).mockResolvedValue({ status: 'new' })
-    render(<LoginScreen onLogin={() => {}} />)
-    expect(await screen.findByText('Заявка отправлена')).toBeInTheDocument()
-    await waitFor(() => expect(join.pollJoin).toHaveBeenCalledTimes(1))
-    window.dispatchEvent(new Event('focus'))
-    await waitFor(() => expect(join.pollJoin).toHaveBeenCalledTimes(2))
-  })
-
   it('«Забыл PIN?» с экрана PIN → ссылка в Telegram (П1)', async () => {
-    render(<LoginScreen onLogin={vi.fn()} onInvite={vi.fn()} />)
+    render(<LoginScreen onLogin={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: /Дима/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Забыл PIN?' }))
     expect(screen.getByRole('heading', { name: 'Забыл PIN' })).toBeInTheDocument()

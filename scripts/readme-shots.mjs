@@ -39,7 +39,7 @@ const VIEWPORT = { width: 393, height: 769 }
 const SCALE = 2
 const ACCENT = { id: 'custom', hue: 205 } // бирюзовый, как на прежних скриншотах
 const ALL = ['home', 'recovery', 'recovery-exercises', 'recovery-volume', 'workout', 'progress-overview', 'progress-chart',
-  'feed', 'rating', 'run', 'achievements', 'login', 'forgot-pin', 'join-form', 'join-pending', 'circle', 'friends']
+  'feed', 'rating', 'run', 'achievements', 'login', 'forgot-pin', 'circle', 'friends']
 const only = process.argv.slice(2)
 for (const n of only) if (!ALL.includes(n)) throw new Error(`Неизвестный экран «${n}». Есть: ${ALL.join(', ')}`)
 const want = (n) => only.length === 0 || only.includes(n)
@@ -445,36 +445,6 @@ async function main() {
       await p5.screenshot({ path: path.join(OUT, 'forgot-pin.png') })
       saved.push('forgot-pin')
       console.log('  ✓ forgot-pin.png')
-    }
-
-    if (want('join-form')) {
-      // Форма «Запросить доступ» с вписанными именем и парой слов (v6.16.0).
-      const c4 = await newContext(browser)
-      const p4 = await c4.newPage()
-      await p4.goto(base)
-      await p4.getByRole('button', { name: 'Создать аккаунт' }).click()
-      await p4.getByRole('button', { name: 'Запросить доступ' }).click()
-      await p4.getByLabel('Как тебя зовут').fill('Андрей')
-      await p4.getByLabel('Пара слов о себе').fill('Друг Бориса, хожу в зал три раза в неделю')
-      await p4.waitForTimeout(800)
-      await p4.screenshot({ path: path.join(OUT, 'join-form.png') })
-      saved.push('join-form')
-      console.log('  ✓ join-form.png')
-    }
-
-    if (want('join-pending')) {
-      // Заявка «Запросить доступ» отправлена и ждет ответа владельца (v6.16.0).
-      // Сеть режется — автопроверка молча ждет, карточка стоит как у живого человека.
-      const c3 = await newContext(browser)
-      await c3.addInitScript((p) => { try { localStorage.setItem('gym_app_join_request', JSON.stringify(p)) } catch { /* приватный режим */ } },
-        { id: 'demo-join', secret: 'demo-secret', name: 'Андрей' })
-      const p3 = await c3.newPage()
-      await p3.goto(base)
-      await p3.locator('.join-status').waitFor()
-      await p3.waitForTimeout(3000)
-      await p3.screenshot({ path: path.join(OUT, 'join-pending.png') })
-      saved.push('join-pending')
-      console.log('  ✓ join-pending.png')
     }
   } finally {
     await browser.close()

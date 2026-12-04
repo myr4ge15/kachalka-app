@@ -355,7 +355,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <LoginScreen onLogin={handleLogin} onInvite={setInviteToken} />
+    return <LoginScreen onLogin={handleLogin} />
   }
 
   // Посреди записи тренировки не перебиваем — дождемся выхода из композера.

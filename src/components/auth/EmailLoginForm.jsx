@@ -17,7 +17,7 @@ function pendingProfile() {
 
 export const pendingEmailLogin = () => pendingProfile()?.mode ?? null
 
-export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
+export default function EmailLoginForm({ mode, onLogin, onBack }) {
   const [pendingAuthId, setPendingAuthId] = useState(() => {
     const pending = pendingProfile()
     return pending?.mode === mode ? pending.authId : null
@@ -168,9 +168,6 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
         <button className="btn login-secondary" type="button" disabled={busy || wait > 0} onClick={() => run(send)}>
           {wait > 0 ? `Отправить снова через ${wait} с` : 'Отправить код снова'}
         </button>
-      )}
-      {creating && step === 'email' && onJoin && (
-        <button className="btn login-secondary" type="button" disabled={busy} onClick={onJoin}>Запросить доступ</button>
       )}
     </form>
   )

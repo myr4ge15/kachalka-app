@@ -5,11 +5,8 @@ import {
   login as authLogin, verifyPinOffline, dropForeignSession,
   knownAccounts, forgetAccount, rejectCachedPin, LoginError,
 } from '../lib/auth.js'
-import { useJoinRequest } from '../hooks/useJoinRequest.js'
 import AppMark from '../components/app/AppMark.jsx'
 import BackButton from '../components/ui/BackButton.jsx'
-import JoinRequestForm from '../components/auth/JoinRequestForm.jsx'
-import JoinStatusCard from '../components/auth/JoinStatusCard.jsx'
 import NameLoginForm from '../components/auth/NameLoginForm.jsx'
 import PinPad from '../components/auth/PinPad.jsx'
 import ForgotPin from '../components/recovery/ForgotPin.jsx'
@@ -24,27 +21,21 @@ import Icon from '../components/ui/Icon.jsx'
 //   • Новое устройство (или другой человек) — «Войти по имени»: имя + PIN, онлайн.
 //     Сервер прощает регистр, пробелы и знаки и узнает однозначное начало имени.
 //   • «Забыть на этом устройстве» — убрать учетку из пикера (на экране PIN).
-//   • «Запросить доступ» (до 6.16.0 — «Запросить приглашение», до 6.14.1 — «Попросить приглашение», до 6.13.3 — «Хочу в круг») — заявка владельцу; одобрено → регистрация по приглашению
-//     (onInvite(token) → InviteScreen).
 //   • «Забыл PIN?» (П1, v6.18.0) — ссылка от бота в Telegram или код восстановления
 //     (components/recovery/ForgotPin.jsx), без админа.
-// Части экрана (аудит 14.10): заявка и ее опрос — hooks/useJoinRequest.js, ее статус —
-// components/auth/JoinStatusCard.jsx, вход по логину — NameLoginForm.jsx, клавиатура PIN —
-// PinPad.jsx. Здесь — режимы экрана и проверка PIN (сервер, затем кэш).
 // Сколько ждать сервер при входе с пикера, прежде чем открыть приложение по кэшу.
 const LOGIN_ONLINE_TIMEOUT_MS = 8000
 // Коды LoginError, при которых сервер «не ответил» (а не «отказал»).
 const SERVER_DOWN = new Set(['network', 'server'])
 
-export default function LoginScreen({ onLogin, onInvite }) {
+export default function LoginScreen({ onLogin }) {
   const [known, setKnown] = useState([])
-  const [mode, setMode] = useState('loading') // 'loading' | 'pick' | 'pin' | 'name' | 'join' | 'forgot'
+  const [mode, setMode] = useState('loading') // 'loading' | 'pick' | 'pin' | 'name' | 'register' | 'email' | 'forgot'
   const [selected, setSelected] = useState(null)
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmForget, setConfirmForget] = useState(false)
-  const join = useJoinRequest(onInvite)
   // Синхронный замок «попытка в полете»: setBusy(true) применяется асинхронно,
   // поэтому гонка backspace+перенабор до 4 цифр могла вызвать submit() дважды до
   // ре-рендера (лишняя попытка → инфляция серверного счетчика блокировки).
@@ -177,18 +168,6 @@ export default function LoginScreen({ onLogin, onInvite }) {
     </div>
   )
 
-  // Статус заявки «Запросить доступ» (над формами входа).
-  const joinCard = (
-    <JoinStatusCard
-      pending={join.pending}
-      joinNote={join.joinNote}
-      onInvite={onInvite}
-      onCheck={join.checkJoin}
-      onForget={join.forget}
-      onClearNote={join.clearNote}
-    />
-  )
-
   if (mode === 'loading') {
     return <div key={mode} className="screen center"><p className="muted">Загрузка…</p></div>
   }
@@ -197,21 +176,7 @@ export default function LoginScreen({ onLogin, onInvite }) {
     return (
       <div key={mode} className="screen center">
         <div className="card login-card invite-card">
-          <EmailLoginForm mode={mode} onLogin={onLogin} onBack={goPick}
-            onJoin={join.pending ? undefined : () => setMode('join')} />
-        </div>
-      </div>
-    )
-  }
-
-  if (mode === 'join') {
-    return (
-      <div key={mode} className="screen center">
-        <div className="card login-card invite-card">
-          <JoinRequestForm
-            onBack={() => setMode('register')}
-            onSubmitted={(p) => { join.submitted(p); goPick() }}
-          />
+          <EmailLoginForm mode={mode} onLogin={onLogin} onBack={goPick} />
         </div>
       </div>
     )
@@ -237,7 +202,6 @@ export default function LoginScreen({ onLogin, onInvite }) {
           )}
           <AppMark />
           <h1 className="title login-heading">Вход в журнал</h1>
-          {!busy && joinCard}
           <NameLoginForm busy={busy} setBusy={setBusy} onLogin={onLogin} showError={showError}
             error={error} setError={setError} onForgot={() => { setError(''); setMode('forgot') }} />
           {accountActions}
@@ -252,7 +216,6 @@ export default function LoginScreen({ onLogin, onInvite }) {
         <div className="card login-card">
           <AppMark />
           <h1 className="title login-heading">Вход в журнал</h1>
-          {joinCard}
           <div className="user-list">
             {known.map((u) => (
               <button key={u.id} className="user-btn" onClick={() => pickUser(u)}>
