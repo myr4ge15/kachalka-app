@@ -55,10 +55,32 @@ it('регистрация спрашивает имя только после �
   await enterCode()
   await screen.findByLabelText('Имя в журнале')
   fill('Имя в журнале', ' Женя ')
+  fill('Логин (для входа)', ' Zhenya ')
+  fill('Новый PIN — 4 цифры', '3842')
+  fill('Новый PIN еще раз', '3842')
   fireEvent.click(button('Создать профиль'))
   await waitFor(() => expect(onLogin).toHaveBeenCalledWith(user))
   expect(sendEmailCode).toHaveBeenCalledWith(email, true)
-  expect(finishEmailLogin).toHaveBeenLastCalledWith('auth-id', 'Женя')
+  expect(finishEmailLogin).toHaveBeenLastCalledWith('auth-id', { name: 'Женя', login: 'zhenya', pin: '3842' })
+})
+
+it('после потери ответа о создании читает профиль без повторной записи PIN', async () => {
+  const onLogin = vi.fn()
+  finishEmailLogin.mockResolvedValueOnce(null)
+    .mockRejectedValueOnce(Object.assign(new Error('Сбой сети'), { code: 'network' }))
+  render(<EmailLoginForm mode="register" onLogin={onLogin} />)
+  await enterCode()
+  await screen.findByLabelText('Имя в журнале')
+  fill('Имя в журнале', 'Женя')
+  fill('Логин (для входа)', 'zhenya')
+  fill('Новый PIN — 4 цифры', '3842')
+  fill('Новый PIN еще раз', '3842')
+  fireEvent.click(button('Создать профиль'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Продолжить вход' }))
+  await waitFor(() => expect(onLogin).toHaveBeenCalledWith(user))
+  expect(finishEmailLogin.mock.calls.map(([, credentials]) => credentials)).toEqual([
+    undefined, { name: 'Женя', login: 'zhenya', pin: '3842' }, undefined,
+  ])
 })
 
 it('после сбоя и перезагрузки продолжает ту же подтвержденную сессию', async () => {

@@ -127,7 +127,7 @@ export function cancelEmailLogin(authId) {
   })
 }
 
-export function finishEmailLogin(expectedAuthId, name) {
+export function finishEmailLogin(expectedAuthId, credentials) {
   const generation = authGeneration
   return sessionWrites(async () => {
     const active = () => {
@@ -143,15 +143,19 @@ export function finishEmailLogin(expectedAuthId, name) {
     const result = await fetchWithTimeout(EMAIL_PROFILE_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify(name == null ? {} : { name }),
+      body: JSON.stringify(credentials ?? {}),
     })
     active()
     const body = await result.json()
     if (result.status === 401) throw new LoginError('session', 'Сессия закончилась. Запроси новый код.')
     if (result.status === 403) throw new LoginError('closed', 'Сейчас не получилось открыть профиль по почте.')
-    if (result.status === 400) throw new LoginError('invalid', 'Введи имя длиной от 1 до 30 символов.')
+    if (result.status === 409 && body?.error === 'already_configured') {
+      throw new LoginError('configured', 'Вход по PIN уже настроен. Используй сохраненный логин и PIN.')
+    }
+    if (result.status === 409) throw new LoginError('taken', loginStatusText('taken'))
+    if (result.status === 400) throw new LoginError('invalid', 'Проверь логин, имя и PIN.')
     if (!result.ok || !body) throw new LoginError('server', 'Не удалось завершить вход. Попробуй еще раз.')
-    if (body.status === 'needs_name') return null
+    if (body.status === 'needs_name' && !credentials) return null
     const id = body.profile_id
     if (body.status !== 'ready' || typeof id !== 'string' || !id) {
       throw new LoginError('server', 'Не удалось завершить вход. Попробуй еще раз.')
@@ -175,8 +179,29 @@ export function finishEmailLogin(expectedAuthId, name) {
     active()
     if (foreign(latest.data?.session)) throw new LoginError('session', 'Сессия изменилась. Войди по почте еще раз.')
     if (profile.error || profile.data?.id !== id) throw new LoginError('server', 'Не удалось открыть профиль. Попробуй еще раз.')
-    return { ...profile.data, emailLogin: true }
+    const user = { ...profile.data, emailLogin: true }
+    if (credentials) {
+      if (!body.verifier?.pin_hash || !body.verifier.pin_salt) throw new LoginError('server', 'Сервер не подтвердил сохранение PIN.')
+      await setLoginMeta(pinCacheKey(id), { ...body.verifier, name: user.name, role: user.role, emailLogin: true })
+      active()
+      rememberPin(id, credentials.pin)
+    }
+    return user
   })
+}
+
+export async function enrollEmailPin(userId, credentials) {
+  await ensureOwnSession(userId)
+  const { data } = await supabase.auth.getSession()
+  if (sessionAppUserId(data.session) !== userId) throw new LoginError('session', 'Войди в свой профиль по почте.')
+  return finishEmailLogin(data.session.user.id, credentials)
+}
+
+export async function getEmailPinLogin(userId) {
+  await ensureOwnSession(userId)
+  const result = await withTimeout(supabase.rpc('my_email_pin_login'))
+  if (result.error) throw new LoginError('network', 'Не удалось проверить настройки входа.')
+  return result.data ?? null
 }
 
 // Онлайн-вход через auth-login. Возвращает { id, name, role }.
@@ -264,6 +289,7 @@ async function installLogin(body, userId, pin, stale, pinChanged) {
     pin_salt: body.pin_salt ?? null,
     name: body.user.name,
     role: body.user.role,
+    ...(body.user.emailLogin ? { emailLogin: true } : {}),
   })
   // После подтвержденного сброса прежний хэш устарел даже при сбое установки сессии.
   if (pinChanged) {
@@ -282,7 +308,7 @@ async function installLogin(body, userId, pin, stale, pinChanged) {
   if (stale()) throw new LoginError('cancelled', 'Вход отменен.')
   rememberPin(userId, pin)
   lastLoginFailure = null
-  return { id: body.user.id, name: body.user.name, role: body.user.role }
+  return { id: body.user.id, name: body.user.name, role: body.user.role, ...(body.user.emailLogin ? { emailLogin: true } : {}) }
 }
 
 // ----------------------- Регистрация по приглашению (v6.8.0) -----------------------
@@ -491,7 +517,7 @@ export async function verifyPinOffline(userId, pin) {
   const ok = await verifyPin(pin, { pin_hash: cached.pin_hash, pin_salt: cached.pin_salt })
   if (!ok) return false
   rememberPin(userId, pin)
-  return { id: userId, name: cached.name, role: cached.role }
+  return { id: userId, name: cached.name, role: cached.role, ...(cached.emailLogin ? { emailLogin: true } : {}) }
 }
 
 // Учетки, уже входившие на этом устройстве (v6.12.0): у них есть офлайн-кэш

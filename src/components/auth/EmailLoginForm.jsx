@@ -1,4 +1,5 @@
 import BackButton from '../ui/BackButton.jsx'
+import EmailPinSetupForm from './EmailPinSetupForm.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { cancelEmailLogin, finishEmailLogin, LoginError, sendEmailCode, verifyEmailCode } from '../../lib/auth.js'
 import { storageGet, storageRemove, storageSet } from '../../lib/safeStorage.js'
@@ -24,7 +25,6 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
   const [step, setStep] = useState(() => pendingAuthId ? 'finish' : 'email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
-  const [name, setName] = useState('')
   const [wait, setWait] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -55,6 +55,11 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
         setPendingAuthId(null)
         setStep('email')
         setCode('')
+      } else if (step === 'name' && (!(err instanceof LoginError) ||
+        ['network', 'server', 'configured'].includes(err.code))) {
+        // Ответ о сохранении мог потеряться. Следующая попытка сначала читает
+        // профиль под той же подтвержденной сессией, без повторной записи PIN.
+        setStep('finish')
       }
       setError(err instanceof LoginError ? err.message : 'Не удалось завершить запрос. Проверь связь и попробуй еще раз.')
     } finally {
@@ -71,8 +76,8 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
     setStep('code')
   }
 
-  async function finish(authId, profileName) {
-    const user = await finishEmailLogin(authId, profileName)
+  async function finish(authId, credentials) {
+    const user = await finishEmailLogin(authId, credentials)
     if (!user) {
       setStep('name')
       return
@@ -94,7 +99,6 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
       })
     }
     if (step === 'finish') return run(() => finish(pendingAuthId))
-    if (creating) return run(() => finish(pendingAuthId, name.trim()))
   }
 
   async function back() {
@@ -113,11 +117,15 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
     onBack()
   }
 
+  if (step === 'name' && creating) {
+    return <EmailPinSetupForm registration busy={busy} error={error} onBack={back}
+      onSave={credentials => run(() => finish(pendingAuthId, credentials))} />
+  }
+
   const action = {
     email: 'Отправить код',
     code: 'Подтвердить код',
     finish: 'Продолжить вход',
-    name: 'Создать профиль',
   }[step]
 
   return (
@@ -144,17 +152,10 @@ export default function EmailLoginForm({ mode, onLogin, onBack, onJoin }) {
           </label>
         </>
       )}
-      {step === 'name' && (creating ? (
-        <label className="field">
-          <span className="field-lab">Имя в журнале</span>
-          <input className="admin-input" autoComplete="nickname" required value={name} disabled={busy}
-            onChange={(event) => setName(event.target.value)} />
-        </label>
-      ) : <p className="muted invite-note">Для этой почты еще нет профиля. Вернись назад и выбери «Создать аккаунт».</p>)}
+      {step === 'name' && <p className="muted invite-note">Для этой почты еще нет профиля. Вернись назад и выбери «Создать аккаунт».</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {(step !== 'name' || creating) && (
-        <button className="btn primary" type="submit" disabled={busy || (step === 'code' && code.length !== 8)
-          || (step === 'name' && (!name.trim() || Array.from(name.trim()).length > 30))}>
+      {step !== 'name' && (
+        <button className="btn primary" type="submit" disabled={busy || (step === 'code' && code.length !== 8)}>
           {busy ? 'Подожди…' : action}
         </button>
       )}
