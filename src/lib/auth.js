@@ -625,13 +625,27 @@ async function installChangedPin(body, userId, newPin, stale) {
 // с верным PIN (попытки считаются, как при смене PIN). Сервер стирает учетку и все свое;
 // локальную зачистку устройства делает вызывающий (db/local.js wipeLocalAccount) уже
 // после выхода. Ошибки — LoginError: invalid (неверный PIN) | locked | admin | network | server.
-export async function deleteMyAccount(userId, pin) {
+export function requestDeletionCode(userId) {
+  return accountDeletionRequest(userId, { request_delete_code: true })
+}
+
+export function deleteMyAccount(userId, pin) {
+  return accountDeletionRequest(userId, { pin })
+}
+
+export function deleteEmailAccount(userId, code) {
+  return accountDeletionRequest(userId, { delete_code: code })
+}
+
+async function accountDeletionRequest(userId, payload) {
   if (!navigator.onLine) throw new LoginError('network', 'Удалить аккаунт можно только онлайн.')
   let accessToken = null
   try {
     await ensureOwnSession(userId)
     const { data } = await supabase.auth.getSession()
-    accessToken = data?.session?.access_token ?? null
+    const session = data?.session
+    if (session && isSessionOf(session, userId) &&
+      (payload.pin || session.user?.app_metadata?.app_user_id === userId)) accessToken = session.access_token
   } catch { /* ниже — как отсутствие сессии */ }
   if (!accessToken) throw new LoginError('server', 'Сессия не найдена — войди заново.')
   let res
@@ -639,7 +653,7 @@ export async function deleteMyAccount(userId, pin) {
     res = await fetchWithTimeout(DELETE_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json', apikey: ANON, authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify({ pin }),
+      body: JSON.stringify(payload),
     })
   } catch {
     throw new LoginError('network', 'Нет сети — попробуй позже.')
@@ -649,7 +663,10 @@ export async function deleteMyAccount(userId, pin) {
   if (res.status === 429) {
     throw new LoginError('locked', 'Слишком много попыток. Подожди немного.', body?.retry_after ?? null)
   }
-  if (res.status === 401 && body?.error === 'invalid_credentials') throw new LoginError('invalid', 'Неверный PIN')
+  if (res.status === 401 && body?.error === 'invalid_credentials') {
+    throw new LoginError('invalid', payload.pin ? 'Неверный PIN' : 'Код не подошел или истек. Запроси новый код.')
+  }
+  if (body?.error === 'send_failed') throw new LoginError('server', 'Не удалось отправить письмо. Попробуй позже.')
   if (res.status === 401) throw new LoginError('server', 'Сессия истекла — войди заново.')
   if (res.status === 409) throw new LoginError('admin', 'Учетку админа так не удалить.')
   if (!res.ok || !body?.ok) throw new LoginError('server', 'Не удалось удалить аккаунт — попробуй позже.')

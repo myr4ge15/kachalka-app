@@ -8,8 +8,10 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 const order = []
 const gate = vi.hoisted(() => ({ promise: Promise.resolve() }))
 let authListener = null
+const restoredAuth = vi.hoisted(() => vi.fn())
 vi.mock('../db/supabase.js', () => ({
-  supabase: { auth: { onAuthStateChange: (cb) => { authListener = cb; return { data: { subscription: { unsubscribe: vi.fn() } } } } } },
+  serverIdentity: vi.fn(async () => ({ known: true, id: 'u1' })),
+  supabase: { auth: { getSession: restoredAuth, onAuthStateChange: (cb) => { authListener = cb; return { data: { subscription: { unsubscribe: vi.fn() } } } } } },
 }))
 vi.mock('../lib/auth.js', () => ({
   logout: vi.fn(async (before) => { await before?.(); await gate.promise; order.push('authLogout') }),
@@ -45,6 +47,36 @@ beforeEach(() => { order.length = 0; authListener = null; gate.promise = Promise
 afterEach(() => vi.clearAllMocks())
 
 describe('useSession', () => {
+  beforeEach(() => restoredAuth.mockResolvedValue({ data: { session: { user: { app_metadata: { app_user_id: 'u1' } } } } }))
+
+  it('после смены онлайн-учетки в другой вкладке не открывает чужую локальную базу', async () => {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ id: 'old', emailLogin: true }))
+    const { result } = track()
+    await waitFor(() => expect(order).toContain('ready'))
+    expect(result.current.user).toBeNull()
+    expect(openUserDb).not.toHaveBeenCalled()
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+  })
+
+  it('выход в соседней вкладке закрывает журнал и базу в открытой вкладке', async () => {
+    const { result } = track()
+    await act(() => result.current.handleLogin({ id: 'u1', name: 'Дима', emailLogin: true }))
+    const oldValue = localStorage.getItem(SESSION_KEY)
+    localStorage.removeItem(SESSION_KEY)
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY, oldValue, newValue: null })))
+    expect(result.current.user).toBeNull()
+    expect(order).toContain('close')
+  })
+
+  it('открытый почтовый журнал восстанавливается в офлайне без запроса в Auth', async () => {
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ id: 'u1', emailLogin: true }))
+      const { result } = track()
+      await waitFor(() => expect(result.current.user?.id).toBe('u1'))
+      expect(restoredAuth).not.toHaveBeenCalled()
+    } finally { network.mockRestore() }
+  })
   it('без сохраненной сессии — сразу «готово», user = null', async () => {
     const { result } = track()
     await waitFor(() => expect(order).toEqual(['ready']))

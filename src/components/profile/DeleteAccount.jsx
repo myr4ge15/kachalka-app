@@ -1,6 +1,6 @@
 import MenuRow from '../ui/MenuRow.jsx'
 import { useState } from 'react'
-import { deleteMyAccount, LoginError } from '../../lib/auth.js'
+import { deleteEmailAccount, deleteMyAccount, requestDeletionCode, LoginError } from '../../lib/auth.js'
 import { exportAllMyData } from '../../db/backup.js'
 import { APP_VERSION } from '../../lib/appVersion.js'
 import { onlyDigits } from '../../lib/text.js'
@@ -19,12 +19,26 @@ export default function DeleteAccount({ user, onDeleted }) {
   const [open, setOpen] = useState(false)
   const boxRef = useRevealFocus(open)
   const [pin, setPin] = useState('')
+  const [sent, setSent] = useState(false)
+  const codeLength = user.emailLogin ? 8 : 4
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('') // '' | 'export' | 'delete'
 
   if (user.role === 'admin') return null
 
-  function close() { setOpen(false); setPin(''); setErr(''); setBusy('') }
+  function close() { setOpen(false); setSent(false); setPin(''); setErr(''); setBusy('') }
+
+  async function sendCode() {
+    setBusy('send'); setErr(''); setPin('')
+    try {
+      await requestDeletionCode(user.id)
+      if (aliveRef.current) setSent(true)
+    } catch (e) {
+      if (aliveRef.current) setErr(e instanceof LoginError ? e.message : 'Не удалось отправить письмо.')
+    } finally {
+      if (aliveRef.current) setBusy('')
+    }
+  }
 
   async function doExport() {
     setBusy('export')
@@ -39,10 +53,11 @@ export default function DeleteAccount({ user, onDeleted }) {
   }
 
   async function doDelete() {
-    if (pin.length !== 4) { setErr('Введи свой PIN — 4 цифры.'); return }
+    if (pin.length !== codeLength) { setErr(user.emailLogin ? 'Введи 8 цифр из письма.' : 'Введи свой PIN — 4 цифры.'); return }
     setBusy('delete'); setErr('')
     try {
-      await deleteMyAccount(user.id, pin)
+      if (user.emailLogin) await deleteEmailAccount(user.id, pin)
+      else await deleteMyAccount(user.id, pin)
     } catch (e) {
       if (!aliveRef.current) return
       setBusy(''); setPin('')
@@ -73,19 +88,22 @@ export default function DeleteAccount({ user, onDeleted }) {
       <button className="btn ghost" type="button" onClick={doExport} disabled={!!busy}>
         {busy === 'export' ? 'Готовлю файл…' : <><Icon name="download" size={17} /> Сначала скачать мои данные</>}
       </button>
-      <label className="field">
-        <span className="field-lab">PIN для подтверждения</span>
+      {user.emailLogin && <button className="btn ghost" type="button" onClick={sendCode} disabled={!!busy}>
+        {sent ? 'Отправить новый код удаления' : 'Получить код удаления по почте'}
+      </button>}
+      {(!user.emailLogin || sent) && <label className="field">
+        <span className="field-lab">{user.emailLogin ? 'Код удаления из письма' : 'PIN для подтверждения'}</span>
         <input
-          className="pin-input" type="password" inputMode="numeric" maxLength={4}
-          autoComplete="off" name="del-code" data-lpignore="true" data-1p-ignore placeholder="••••"
+          className="pin-input" type={user.emailLogin ? 'text' : 'password'} inputMode="numeric" maxLength={codeLength}
+          autoComplete={user.emailLogin ? 'one-time-code' : 'off'} name="del-code" data-lpignore="true" data-1p-ignore
           value={pin} disabled={!!busy}
-          onChange={(e) => { setPin(onlyDigits(e.target.value).slice(0, 4)); setErr('') }}
+          onChange={(e) => { setPin(onlyDigits(e.target.value, codeLength)); setErr('') }}
         />
-      </label>
+      </label>}
       {err && <p className="pin-err" role="alert">{err}</p>}
       <div className="danger-actions">
         <button className="btn ghost" type="button" onClick={close} disabled={!!busy}>Отмена</button>
-        <button className="btn danger" type="button" onClick={doDelete} disabled={!!busy}>
+        <button className="btn danger" type="button" onClick={doDelete} disabled={!!busy || (user.emailLogin && !sent)}>
           {busy === 'delete' ? 'Удаляю…' : 'Удалить навсегда'}
         </button>
       </div>

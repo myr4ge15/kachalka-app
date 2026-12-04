@@ -233,8 +233,8 @@ export default function UsersSection({ meId, online, errMsg, cache = null }) {
                 </div>
                 <div className="admin-ex-btns">
                   <button className="admin-mini" onClick={() => openEdit(u)} disabled={!online} aria-label="Изменить"><PencilIcon size={16} /></button>
-                  <button className="admin-mini" onClick={() => resetPin(u)}
-                    disabled={!online || (pinBusy && pinForId === u.id)} aria-label="Сбросить PIN"><Icon name="key" size={18} /></button>
+                  {!u.emailLogin && <button className="admin-mini" onClick={() => resetPin(u)}
+                    disabled={!online || (pinBusy && pinForId === u.id)} aria-label="Сбросить PIN"><Icon name="key" size={18} /></button>}
                   {u.id !== meId && u.role !== 'admin' && <button className="admin-mini" onClick={() => { setDeleteUser(u); setDeleteConfirm('') }} disabled={!online} aria-label={`Удалить ${u.name}`} title="Удалить участника"><Icon name="trash" size={18} /></button>}
                 </div>
               </div>

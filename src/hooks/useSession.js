@@ -1,6 +1,6 @@
 import { recordDiagnostic, recordFailure } from '../db/diagnostics.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../db/supabase.js'
+import { supabase, serverIdentity } from '../db/supabase.js'
 import { logout as authLogout, getCachedProfile } from '../lib/auth.js'
 import { releasePushOnLogout, reconcilePushOwner } from '../db/push.js'
 import { resetPresence } from '../db/presence.js'
@@ -30,6 +30,7 @@ function storeSession(id, emailLogin) {
 
 export function useSession(onLoggedIn) {
   const [user, setUser] = useState(null)
+  const revision = useRef(0)
 
   // Восстановление профиля после перезапуска. В localStorage лежит тонкая запись;
   // имя берем из ростера (loginDb.users, свежий после pull), роль — из офлайн-
@@ -40,23 +41,49 @@ export function useSession(onLoggedIn) {
   // Готовность для сплэша (markAppReady) — по итогу восстановления: без этого
   // сплэш снимался по таймеру и мельком показывал экран входа, пока база открывалась.
   useEffect(() => {
-    const stored = storageGet('localStorage', SESSION_KEY)
-    const id = readStoredUserId(stored)
-    if (!id) { markAppReady(); return }
-    const emailLogin = isStoredEmailLogin(stored)
-    ;(async () => {
+    let mounted = true
+    async function restore(stored, id, current) {
+      const emailLogin = isStoredEmailLogin(stored)
+      const active = () => mounted && current === revision.current && stored === storageGet('localStorage', SESSION_KEY)
+      if (emailLogin && navigator.onLine !== false) {
+        const { data, error } = await supabase.auth.getSession()
+        if (!active()) return
+        const owner = data?.session?.user?.app_metadata?.app_user_id
+        const identity = owner === id ? await serverIdentity() : null
+        if (!active()) return
+        if ((owner && owner !== id) || (!error && !owner) || (identity?.known && identity.id !== id)) {
+          storageRemove('localStorage', SESSION_KEY)
+          return
+        }
+      }
       const [roster, cache] = await Promise.all([getCachedUser(id), getCachedProfile(id)])
+      if (!active()) return
       await openUserDb(id)
+      if (!active()) return
       storeSession(id, emailLogin)
       setUser(hydrateProfile(id, roster, cache, emailLogin))
-    })()
-      // Не глушим молча: человек окажется на экране входа, и без следа в консоли
-      // такие случаи (напр. не открылась персональная база) не разобрать.
-      .catch((err) => {
-        recordFailure('session.restore.failed', err, id)
-        console.error('Не удалось восстановить сессию:', err)
-      })
-      .finally(markAppReady)
+    }
+    function start() {
+      const current = ++revision.current
+      const stored = storageGet('localStorage', SESSION_KEY)
+      const id = readStoredUserId(stored)
+      if (!id) { markAppReady(); return }
+      restore(stored, id, current)
+        .catch((err) => {
+          recordFailure('session.restore.failed', err, id)
+          console.error('Не удалось восстановить сессию:', err)
+        })
+        .finally(markAppReady)
+    }
+    function changed(event) {
+      if (event.key !== SESSION_KEY || event.oldValue === event.newValue) return
+      setUser(null)
+      closeUserDb()
+      start()
+    }
+    start()
+    window.addEventListener('storage', changed)
+    return () => { mounted = false; window.removeEventListener('storage', changed) }
   }, [])
 
   // Если сессия Supabase завершилась (refresh-токен истек через ~7 дней или
@@ -76,6 +103,7 @@ export function useSession(onLoggedIn) {
       if (event === 'SIGNED_IN' && userIdRef.current) reconcilePushOwner(userIdRef.current)
       // Свой выход уже все снял, а его событие может прийти, когда вошел следующий.
       if (event === 'SIGNED_OUT' && !logoutRef.current) {
+        revision.current++
         recordDiagnostic('session.signed-out', { owner: userIdRef.current, error: true })
         storageRemove('localStorage', SESSION_KEY)
         setUser(null)
@@ -86,12 +114,15 @@ export function useSession(onLoggedIn) {
   }, [])
 
   async function handleLogin(u) {
+    const current = ++revision.current
     // Открываем ПЕРСОНАЛЬНУЮ базу пользователя ДО показа экранов (изоляция данных:
     // у каждого своя физическая IndexedDB, чужое в принципе не видно). openUserDb
     // закроет базу предыдущей учетки и перенесет несинхрон. правки со старой общей
     // базы. Чистка кросс-пользовательских кэшей больше не нужна — изоляция физическая.
     if (u.emailLogin) await setCachedName(u.id, u.name)
+    if (current !== revision.current) return
     await openUserDb(u.id)
+    if (current !== revision.current) return
     storeSession(u.id, u.emailLogin)
     setUser(u)
     onLoggedIn?.()
@@ -110,6 +141,7 @@ export function useSession(onLoggedIn) {
   // промис отдает их конец — кому нужен полный выход (приглашение, удаление учетки), тот его ждет.
   // Новый вход ждет сам (auth.adoptSession). Второй вызов — тот же промис.
   function handleLogout() {
+    revision.current++
     if (!logoutRef.current) {
       const uid = user?.id
       logoutRef.current = authLogout(uid ? () => releasePushOnLogout(uid) : undefined)

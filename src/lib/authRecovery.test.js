@@ -128,6 +128,15 @@ describe('свое восстановление — RPC под своей сес
 })
 
 describe('удаление своего аккаунта (П7, Edge account-delete)', () => {
+  it('код почтового удаления запрашивается и подтверждается разными операциями', async () => {
+    session = { access_token: 'tok', user: { app_metadata: { app_user_id: 'u1' } } }
+    fetchMock.mockResolvedValue(res(200, { ok: true }))
+    await auth.requestDeletionCode('u1')
+    await auth.deleteEmailAccount('u1', '01234567')
+    expect(fetchMock.mock.calls.map(([, opts]) => JSON.parse(opts.body))).toEqual([
+      { request_delete_code: true }, { delete_code: '01234567' },
+    ])
+  })
   it('офлайн — без запроса', async () => {
     vi.stubGlobal('navigator', { onLine: false })
     await expect(auth.deleteMyAccount('u1', '4826')).rejects.toMatchObject({ code: 'network' })

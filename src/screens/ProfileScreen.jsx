@@ -221,7 +221,7 @@ export default function ProfileScreen({ user, onLogout, onAccountDeleted, onOpen
             )}
             <BackupActions userId={user.id} />
             <DeleteMyData userId={user.id} />
-            {!user.emailLogin && <DeleteAccount user={user} onDeleted={onAccountDeleted} />}
+            <DeleteAccount user={user} onDeleted={onAccountDeleted} />
           </div>
         <AppVersionLink />
       </div>

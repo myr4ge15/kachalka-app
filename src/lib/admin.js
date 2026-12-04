@@ -78,13 +78,15 @@ export async function adminResolveExerciseReview(review, apply) {
 
 // Список пользователей для админки (id, name, role, created_at). RPC с гейтом.
 export async function adminListUsers() {
-  const res = await withTimeout(supabase.rpc('admin_list_users'))
+  let res = await withTimeout(supabase.rpc('admin_list_users_with_login_method'))
+  if (res.error?.code === 'PGRST202') res = await withTimeout(supabase.rpc('admin_list_users'))
   if (res.error) throw new AdminError(res.error.message ?? 'Не удалось получить список.')
   return (res.data ?? []).map((u) => ({
     id: u.id,
     name: u.name,
     role: u.role,
     is_private: Boolean(u.is_private),
+    emailLogin: Boolean(u.email_login),
     sex: u.sex ?? null,
     sort_order: u.sort_order ?? null,
     created_at: u.created_at,

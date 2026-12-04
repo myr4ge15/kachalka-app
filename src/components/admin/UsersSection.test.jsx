@@ -29,6 +29,13 @@ async function openAdd() {
 }
 const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
+it('для почтового профиля администратор не видит сброс PIN', async () => {
+  vi.mocked(adminListUsers).mockResolvedValue([{ ...DIMA, emailLogin: true }])
+  render(<UsersSection meId="me" online errMsg={errMsg} />)
+  await screen.findByText('Дима')
+  expect(screen.queryByRole('button', { name: 'Сбросить PIN' })).toBeNull()
+})
+
 describe('UsersSection — новый участник', () => {
   it('«Добавить» неактивна, пока нет логина, имени и PIN из 4 цифр', async () => {
     await openAdd()

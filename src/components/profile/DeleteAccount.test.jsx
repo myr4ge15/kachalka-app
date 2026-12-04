@@ -11,7 +11,7 @@ vi.mock('../../lib/auth.js', () => {
   class LoginError extends Error {
     constructor(code, message, retryAfter = null) { super(message); this.code = code; this.retryAfter = retryAfter }
   }
-  return { deleteMyAccount: vi.fn(), LoginError }
+  return { deleteMyAccount: vi.fn(), deleteEmailAccount: vi.fn(), requestDeletionCode: vi.fn(), LoginError }
 })
 vi.mock('../../db/backup.js', () => ({ exportAllMyData: vi.fn(async () => 7) }))
 vi.mock('../ui/Toast.jsx', () => ({ showToast: vi.fn() }))
@@ -19,6 +19,21 @@ afterEach(() => vi.clearAllMocks())
 
 const USER = { id: 'u1', name: 'Вася', role: 'member' }
 const openIt = () => fireEvent.click(screen.getByRole('button', { name: /Удалить аккаунт/ }))
+
+it('почтовый участник подтверждает удаление отдельным восьмизначным кодом', async () => {
+  const onDeleted = vi.fn()
+  render(<DeleteAccount user={{ ...USER, emailLogin: true }} onDeleted={onDeleted} />)
+  openIt()
+  expect(screen.queryByLabelText('PIN для подтверждения')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Удалить навсегда' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Получить код удаления по почте' }))
+  const field = await screen.findByLabelText('Код удаления из письма')
+  expect(auth.requestDeletionCode).toHaveBeenCalledWith(USER.id)
+  fireEvent.change(field, { target: { value: '01234567' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить навсегда' }))
+  await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce())
+  expect(auth.deleteEmailAccount).toHaveBeenCalledWith(USER.id, '01234567')
+})
 
 describe('DeleteAccount', () => {
   it('админу пункт не показывается', () => {

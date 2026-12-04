@@ -45,7 +45,7 @@ it('читает спорные проверки мышц и передаёт в
 describe('участники (RPC)', () => {
   it('список: нормализует поля, пол/порядок по умолчанию null', async () => {
     rpc.mockReturnValueOnce(ok([{ id: 'u1', name: 'Дима', role: 'member', is_private: 1, created_at: 't' }]))
-    expect(await admin.adminListUsers()).toEqual([{ id: 'u1', name: 'Дима', role: 'member', is_private: true, sex: null, sort_order: null, created_at: 't' }])
+    expect(await admin.adminListUsers()).toEqual([{ id: 'u1', name: 'Дима', role: 'member', is_private: true, emailLogin: false, sex: null, sort_order: null, created_at: 't' }])
     rpc.mockReturnValueOnce(err('boom'))
     await expect(admin.adminListUsers()).rejects.toThrow('boom')
   })
