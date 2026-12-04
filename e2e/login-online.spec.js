@@ -136,7 +136,10 @@ async function submitEmailCode(page, action, email) {
 
 test.describe('почтовый вход', () => {
   test('старая почтовая учетка добавляет PIN и снова открывает журнал с прежней тренировкой', async ({ page, context }) => {
+    test.slow() // Два полных входа и проверка настроек в каждой сессии.
     const { email, calls, profileId } = await setupEmailProfile(context, true)
+    const recap = page.getByRole('dialog').filter({ hasText: 'Итоги месяца' })
+    await page.addLocatorHandler(recap, () => recap.getByRole('button', { name: 'Готово' }).click())
     await submitEmailCode(page, 'Войти по почте', email)
     await expect(tabbar(page)).toBeVisible()
     const workout = await page.evaluate(async id => {
@@ -154,6 +157,11 @@ test.describe('почтовый вход', () => {
     await page.getByLabel('Новый PIN еще раз').fill('3842')
     await page.getByRole('button', { name: 'Сохранить логин и PIN' }).click()
     await expect(page.getByText('Настроен · zhenya')).toBeVisible()
+    const settingsRow = page.getByRole('button', { name: /Вход по логину и PIN/ })
+    await settingsRow.click()
+    await expect(page.getByText('Логин для входа: zhenya', { exact: true })).toBeVisible()
+    await settingsRow.click()
+    await expect(settingsRow).toHaveAttribute('aria-expanded', 'false')
     // Новая сессия приложения. Персональная IndexedDB устройства остается на месте.
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
     await page.reload()
@@ -167,6 +175,10 @@ test.describe('почтовый вход', () => {
       const { getWorkout } = await import('/kachalka-app/src/db/repo.js')
       return (await getWorkout(id))?.user_id
     }, workout)).toBe(profileId)
+    await page.getByRole('button', { name: 'Открыть профиль' }).click()
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click()
+    await settingsRow.click()
+    await expect(page.getByText('Логин для входа: zhenya', { exact: true })).toBeVisible()
   })
   test('новая регистрация открывает пустой журнал', async ({ page, context }) => {
     const { email, calls } = await setupEmailProfile(context)
