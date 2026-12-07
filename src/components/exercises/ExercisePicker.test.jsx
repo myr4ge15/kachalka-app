@@ -73,6 +73,18 @@ describe('ExercisePicker — умный поиск', () => {
     expect(search).not.toHaveFocus()
   })
 
+  it('Enter завершает поиск, сохраняя запрос, а во время ввода через IME оставляет фокус', () => {
+    const { search, onPick } = renderPicker()
+    search.focus()
+    type(search, 'жим')
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    expect(search).toHaveFocus()
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(search).not.toHaveFocus()
+    expect(search).toHaveValue('жим')
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
   it('находит упражнение по мышце и объясняет это заголовком', async () => {
     const { search } = renderPicker()
     type(search, 'плеч')

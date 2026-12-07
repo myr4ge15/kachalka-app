@@ -56,6 +56,8 @@ test('вход → запись тренировки → она в истори�
         sets: [{ weight: 50, reps: 8 }],
       }],
     })
+    const { backfillBadges } = await import('/kachalka-app/src/db/badges.js')
+    await backfillBadges(userId)
   }, user.id)
 
   // Навигация должна работать и после таймера автопоказа итогов, а не только
@@ -72,6 +74,11 @@ test('вход → запись тренировки → она в истори�
   await page.getByRole('button', { name: 'Записать тренировку' }).click()
   
   await page.getByRole('button', { name: 'Добавить упражнение' }).click()
+  const search = page.getByRole('textbox', { name: 'Поиск упражнения' })
+  await search.fill(EXERCISE)
+  await expect(page.getByRole('button', { name: 'Добавить свое упражнение' })).toBeHidden()
+  await search.press('Enter')
+  await expect(search).not.toBeFocused()
   await pickerItem(page, EXERCISE).click()
 
   // Второе добавленное упражнение становится активным, первое компактно
@@ -113,6 +120,16 @@ test('вход → запись тренировки → она в истори�
   await expect(page.getByText('Подходы').locator('..')).toContainText('2')
   await expect(page.getByText('Тоннаж').locator('..')).toContainText('480 кг')
   await expect(page.getByText('Новый рекорд!')).toBeVisible()
+  const finish = page.getByRole('dialog', { name: 'Тренировка готова' })
+  const progressButton = finish.getByRole('button', { name: 'Посмотреть прогресс' })
+  const awards = finish.getByRole('region', { name: /достижени/i })
+  await awards.scrollIntoViewIfNeeded()
+  const badgeBox = await awards.boundingBox()
+  const progressBox = await progressButton.boundingBox()
+  expect(badgeBox.y - (progressBox.y + progressBox.height)).toBeGreaterThanOrEqual(10)
+  const scrollBox = await finish.locator('.workout-finish').boundingBox()
+  expect(scrollBox.x + scrollBox.width - (badgeBox.x + badgeBox.width)).toBeGreaterThanOrEqual(10)
+  await page.screenshot({ path: 'desk-previews/workout-finish-spacing.png' })
   await page.getByRole('button', { name: 'Сохранить как шаблон' }).click()
   await expect(page.locator('.workout-finish-template-msg')).toContainText('Шаблон «Тренировка')
   await page.getByRole('button', { name: 'Посмотреть прогресс' }).click()

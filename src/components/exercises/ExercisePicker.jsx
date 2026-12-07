@@ -106,7 +106,7 @@ export default function ExercisePicker({
   // settleScroll ставит позицию наверняка, гася инерцию. Первый показ не трогаем;
   // запрос — по отложенному значению, тем же, по которому фильтруется список.
   const listRef = useRef(null)
-  const revealSearch = useFieldViewport()
+  const revealSearch = useFieldViewport({ resetOnBlur: true })
   const filterKey = group + '\n' + deferredQuery
   const lastFilterKey = useRef(filterKey)
   useLayoutEffect(() => {
@@ -455,6 +455,13 @@ export default function ExercisePicker({
             className="search"
             placeholder="Поиск по названию…"
             aria-label="Поиск упражнения"
+            enterKeyHint="done"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                event.currentTarget.blur()
+              }
+            }}
             value={query}
             onChange={(e) => changeQuery(e.target.value)}
           />
@@ -483,7 +490,13 @@ export default function ExercisePicker({
           ))}
         </div>
 
-        <div className="picker-list" ref={listRef} data-sheet-bounce="">
+        <div className="picker-list" ref={listRef} data-sheet-bounce=""
+          onMouseDown={(event) => {
+            // Сначала доставляем нажатие в строку. Иначе blur перестроит короткий
+            // лист между нажатием и отпусканием, и тап попадёт мимо упражнения.
+            if (document.activeElement === searchRef.current) event.preventDefault()
+          }}
+          onClickCapture={() => searchRef.current?.blur()}>
           {VOICE_ENABLED && <ExerciseVoice exercises={exercises} onPick={pickOne} onSearch={changeQuery} />}
           {showShortcuts && shortcuts.fav.length > 0 && (
             <>

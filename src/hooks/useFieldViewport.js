@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { keyboardLift, keyboardOpen, sheetKeyboardInsets } from '../lib/keyboardLift.js'
 
-export function useFieldViewport() {
+export function useFieldViewport({ resetOnBlur = false } = {}) {
   const active = useRef(null)
   useEffect(() => () => active.current?.stop(), [])
 
@@ -37,7 +37,10 @@ export function useFieldViewport() {
       if (delta) scroll.scrollTop += delta
     }
     const update = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
-    const blur = () => { timer = setTimeout(stop, 250) }
+    const blur = () => {
+      if (resetOnBlur) stop()
+      else timer = setTimeout(stop, 250)
+    }
     function stop() {
       cancelAnimationFrame(frame); clearTimeout(timer)
       window.removeEventListener('resize', update)

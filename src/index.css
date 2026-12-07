@@ -1328,8 +1328,10 @@ button.link-btn { min-height: 44px; display: inline-flex; align-items: center; j
   flex: 1; min-height: 0;
   display: flex; flex-direction: column; justify-content: safe center;
   overflow-y: auto; overscroll-behavior-y: contain;
-  padding: 20px 0 4px;
+  padding: 20px 12px 4px 0;
+  margin-right: -12px; /* Полоса iOS рисуется поверх содержимого. */
 }
+.workout-finish > * { flex-shrink: 0; }
 .workout-finish-mark {
   width: 68px; height: 68px; border-radius: 22px;
   display: grid; place-items: center; align-self: center;
@@ -1365,6 +1367,7 @@ button.link-btn { min-height: 44px; display: inline-flex; align-items: center; j
 .workout-finish-event.event-pr { background: var(--acc-soft); }
 .finish-badges {
   display: grid;
+  margin-top: 12px;
   gap: 12px;
   padding: 16px;
   text-align: center;
@@ -1561,6 +1564,7 @@ button.picker-star:active { background: var(--surface); }
 /* кнопка «добавить свое» под списком + форма создания */
 .create-open { flex-shrink: 0; margin-top: 12px; margin-bottom: 0; display: flex; align-items: center; justify-content: center; gap: 7px; }
 .create-open-ico { flex-shrink: 0; color: var(--acc); }
+.sheet--picker:has(.scanner-search-row .search:focus) > .create-open { display: none; }
 
 .create-label { flex-shrink: 0; margin-top: 14px; font-size: var(--fs-meta); color: var(--muted); }
 .create-error { flex-shrink: 0; }

@@ -3,7 +3,7 @@ import { pickerItem, seedAndLogin, tabbar } from './helpers.js'
 
 test.use({ hasTouch: true, reducedMotion: 'reduce' })
 
-for (const [width, height, short] of [[320, 568, 330], [740, 360, 205]]) {
+for (const [width, height, short] of [[320, 568, 330], [740, 360, 205], [393, 793, 435]]) {
   test(`при вводе на ${width}×${height} поля и результат поиска доступны над клавиатурой`, async ({ page, context }) => {
     const full = { width, height }
     await page.setViewportSize(full)
@@ -29,10 +29,20 @@ for (const [width, height, short] of [[320, 568, 330], [740, 360, 205]]) {
     await tabbar(page).getByRole('button', { name: 'Записать тренировку' }).click()
     await page.getByRole('button', { name: 'Добавить упражнение' }).click()
     const search = page.getByRole('textbox', { name: 'Поиск упражнения' })
+    const create = page.getByRole('button', { name: 'Добавить свое упражнение' })
+    await expect(create).toBeVisible()
     await enter(search)
-    await search.fill('Жим лежа')
+    await expect(create).toBeHidden()
+    if (width === 393) await page.screenshot({ path: 'desk-previews/exercise-search.png' })
+    await search.fill('Жим лежа (e2e)')
     const result = pickerItem(page, 'Жим лежа (e2e)').first()
     await expect(result).toBeInViewport({ ratio: 1 })
+    await search.press('Enter')
+    await expect(search).not.toBeFocused()
+    await expect(search).toHaveValue('Жим лежа (e2e)')
+    await page.setViewportSize(full)
+    await expect(create).toBeVisible()
+    await enter(search)
     await result.tap()
     await expect(search).toHaveCount(0)
     await page.setViewportSize(full)

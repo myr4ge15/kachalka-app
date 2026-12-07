@@ -43,6 +43,15 @@ describe('useFieldViewport', () => {
     expect(scope.style.getPropertyValue('--field-bottom')).toBe('300px')
     scroll.className = 'sheet-scroll'; start(); expect(scroll.scrollTop).toBe(50)
   })
+  it('поиск сразу освобождает место при закрытии клавиатуры', () => {
+    focus = renderHook(() => useFieldViewport({ resetOnBlur: true })).result.current
+    scope.className = 'sheet'
+    start(); resize(280)
+    expect(scope.dataset.fieldViewport).toBe('short')
+    field.blur()
+    expect(scope.dataset.fieldViewport).toBeUndefined()
+    expect(scope.style.getPropertyValue('--field-bottom')).toBe('')
+  })
   it('игнорирует кнопки, поля портала и поля вне формы; работает без visualViewport', () => {
     start(scope.querySelector('button')); focus({ currentTarget: field, target: scope.querySelector('input + input') })
     scope.className = ''; start(); resize(280); expect(scope.dataset.fieldViewport).toBeUndefined()
