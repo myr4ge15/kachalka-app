@@ -46,6 +46,8 @@ concurrency:
 
 jobs:
   beta:
+    outputs:
+      deployed_url: ${{ steps.deploy.outputs.url }}
     # Только зеленый Tests на пуше в main (не PR и не прогон из deploy.yml), либо ручной запуск с main.
     if: >-
       ${{ (github.event_name == 'workflow_run'
@@ -213,3 +215,18 @@ jobs:
           fi
           gh api "repos/${{ github.repository }}/statuses/$SHA" -f state="$state" -f context=Beta \
             -f description="$desc" -f target_url="$url" > /dev/null
+
+  live-login:
+    needs: beta
+    # Прежний режим «1» завершён успешным прогоном 47118411070.
+    # Для нового цикла указывают полный SHA в BETA_LIVE_LOGIN.
+    if: vars.BETA_LIVE_LOGIN != '' && vars.BETA_LIVE_LOGIN != '1' && needs.beta.outputs.deployed_url == 'https://kachalka-beta.pages.dev'
+    uses: ./.github/workflows/beta-live-login.yml
+    permissions:
+      contents: read
+      statuses: write
+    with:
+      cycle_sha: ${{ vars.BETA_LIVE_LOGIN }}
+    secrets:
+      BETA_TEST_EMAIL: ${{ secrets.BETA_TEST_EMAIL }}
+      BETA_IMAP_PASSWORD: ${{ secrets.BETA_IMAP_PASSWORD }}

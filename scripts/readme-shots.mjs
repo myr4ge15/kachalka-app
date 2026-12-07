@@ -39,7 +39,7 @@ const VIEWPORT = { width: 393, height: 769 }
 const SCALE = 2
 const ACCENT = { id: 'custom', hue: 205 } // бирюзовый, как на прежних скриншотах
 const ALL = ['home', 'recovery', 'recovery-exercises', 'recovery-volume', 'workout', 'progress-overview', 'progress-chart',
-  'feed', 'rating', 'run', 'achievements', 'login', 'forgot-pin', 'join-form', 'join-pending', 'circle', 'friends']
+  'feed', 'rating', 'run', 'achievements', 'login', 'forgot-pin', 'circle', 'friends']
 const only = process.argv.slice(2)
 for (const n of only) if (!ALL.includes(n)) throw new Error(`Неизвестный экран «${n}». Есть: ${ALL.join(', ')}`)
 const want = (n) => only.length === 0 || only.includes(n)
@@ -244,12 +244,12 @@ const PATCHES = [
 
 const patchMisses = new Set()
 
-async function newContext(browser) {
+async function newContext(browser, accent = ACCENT) {
   // hasTouch: экран телефона (hover: none, pointer: coarse) — иначе в кадр попадает десктопное
   // (кнопка «Обновить» Ленты, на телефоне скрытая с v6.7.0).
   const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, hasTouch: true, locale: 'ru-RU', timezoneId: 'Europe/Moscow' })
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }))
-  await ctx.addInitScript((a) => { try { localStorage.setItem('gym_app_accent', JSON.stringify(a)) } catch { /* приватный режим */ } }, ACCENT)
+  if (accent) await ctx.addInitScript((a) => { try { localStorage.setItem('gym_app_accent', JSON.stringify(a)) } catch { /* приватный режим */ } }, accent)
   await ctx.route(/supabase\.co/, (r) => {
     const m = r.request().url().match(/\/rest\/v1\/rpc\/((?:fc|fr)_[a-z_]+)/)
     if (m && FAKE_RPC[m[1]] !== undefined) {
@@ -421,10 +421,12 @@ async function main() {
 
     if (want('login')) {
       // Новый телефон: чистое устройство, вход по логину и PIN (v6.17.0).
-      const c2 = await newContext(browser)
+      const c2 = await newContext(browser, null)
       const p2 = await c2.newPage()
       await p2.goto(base)
-      await p2.waitForTimeout(3500)
+      await p2.getByRole('button', { name: 'Создать аккаунт' }).waitFor()
+      await p2.evaluate(() => document.fonts.ready)
+      await p2.locator('#splash').waitFor({ state: 'hidden' })
       await p2.screenshot({ path: path.join(OUT, 'login.png') })
       saved.push('login')
       console.log('  ✓ login.png')
@@ -443,35 +445,6 @@ async function main() {
       await p5.screenshot({ path: path.join(OUT, 'forgot-pin.png') })
       saved.push('forgot-pin')
       console.log('  ✓ forgot-pin.png')
-    }
-
-    if (want('join-form')) {
-      // Форма «Запросить доступ» с вписанными именем и парой слов (v6.16.0).
-      const c4 = await newContext(browser)
-      const p4 = await c4.newPage()
-      await p4.goto(base)
-      await p4.getByRole('button', { name: 'Запросить доступ' }).click()
-      await p4.getByLabel('Как тебя зовут').fill('Андрей')
-      await p4.getByLabel('Пара слов о себе').fill('Друг Бориса, хожу в зал три раза в неделю')
-      await p4.waitForTimeout(800)
-      await p4.screenshot({ path: path.join(OUT, 'join-form.png') })
-      saved.push('join-form')
-      console.log('  ✓ join-form.png')
-    }
-
-    if (want('join-pending')) {
-      // Заявка «Запросить доступ» отправлена и ждет ответа владельца (v6.16.0).
-      // Сеть режется — автопроверка молча ждет, карточка стоит как у живого человека.
-      const c3 = await newContext(browser)
-      await c3.addInitScript((p) => { try { localStorage.setItem('gym_app_join_request', JSON.stringify(p)) } catch { /* приватный режим */ } },
-        { id: 'demo-join', secret: 'demo-secret', name: 'Андрей' })
-      const p3 = await c3.newPage()
-      await p3.goto(base)
-      await p3.locator('.join-status').waitFor()
-      await p3.waitForTimeout(3000)
-      await p3.screenshot({ path: path.join(OUT, 'join-pending.png') })
-      saved.push('join-pending')
-      console.log('  ✓ join-pending.png')
     }
   } finally {
     await browser.close()

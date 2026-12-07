@@ -33,6 +33,7 @@ import GoalsSection from '../components/profile/GoalsSection.jsx'
 import DeadLetterAlert from '../components/profile/DeadLetterAlert.jsx'
 import PinChangeForm from '../components/profile/PinChangeForm.jsx'
 import LoginChangeForm from '../components/profile/LoginChangeForm.jsx'
+import EmailPinSection from '../components/profile/EmailPinSection.jsx'
 import RecoverySection from '../components/profile/RecoverySection.jsx'
 import DeleteAccount from '../components/profile/DeleteAccount.jsx'
 import BackupActions from '../components/profile/BackupActions.jsx'
@@ -211,9 +212,11 @@ export default function ProfileScreen({ user, onLogout, onAccountDeleted, onOpen
             {push.availability && push.availability !== 'off' && (
               <MenuRow icon="bell" title="Пуш-уведомления" sub={pushRowSubtitle(push)} onClick={() => onOpenPushSettings?.()} />
             )}
-            <LoginChangeForm userId={user.id} />
-            <PinChangeForm userId={user.id} />
-            {!user.emailLogin && <RecoverySection userId={user.id} />}
+            {user.emailLogin ? <EmailPinSection key={user.id} userId={user.id} /> : <>
+              <LoginChangeForm userId={user.id} />
+              <PinChangeForm userId={user.id} />
+              <RecoverySection userId={user.id} />
+            </>}
             {user.role !== 'admin' && (
               <MenuRow icon="book" title="Каталог упражнений" onClick={() => onOpenMyExercises?.()} />
             )}

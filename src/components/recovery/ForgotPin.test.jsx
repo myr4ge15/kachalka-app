@@ -24,6 +24,17 @@ function fillCode({ login = 'masha', code = 'abcd efgh jkmn pqrs', pin = '4826',
 }
 
 describe('ForgotPin', () => {
+  it('из восстановления можно открыть почту и вернуться шевроном к входу', async () => {
+    const onBack = vi.fn()
+    render(<ForgotPin initialLogin="masha" onBack={onBack} onLogin={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить PIN по почте' }))
+    expect(screen.getByRole('heading', { name: 'Сброс PIN по почте' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к восстановлению' }))
+    expect(screen.getByLabelText('Логин')).toHaveValue('masha')
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к входу' }))
+    expect(onBack).toHaveBeenCalledOnce()
+  })
+
   it('после запроса ссылки можно выбрать код или вернуться к Telegram', async () => {
     auth.requestPinReset.mockResolvedValueOnce(true)
     render(<ForgotPin initialLogin="masha" onBack={vi.fn()} onLogin={vi.fn()} />)

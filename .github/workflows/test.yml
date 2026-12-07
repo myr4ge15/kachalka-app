@@ -145,6 +145,12 @@ jobs:
           path: desk-previews/*.png
           retention-days: 7
 
+      - name: Beta email registration and login (Playwright)
+        if: matrix.suite == 'chromium-1'
+        env:
+          VITE_BETA: '1'
+        run: npm run test:e2e -- --project=chromium --workers=1 e2e/login-online.spec.js --grep 'почтовый вход'
+
       - name: Upload e2e report
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 (Node 24; v5 был на Node 20)

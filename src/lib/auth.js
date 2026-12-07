@@ -14,7 +14,7 @@
 // не у других клиентов. PIN текущей сессии держим в памяти (не на диске) как
 // запасной путь молчаливого перевыпуска сессии.
 // ============================================================================
-import { supabase, isSessionOf, hasSession } from '../db/supabase.js'
+import { supabase, isSessionOf, hasSession, serverIdentity, sessionAppUserId } from '../db/supabase.js'
 import { getLoginMeta, setLoginMeta, listLoginMeta, deleteLoginMeta, clearLoginHashIfCurrent } from '../db/local.js'
 import { verifyPin } from './hash.js'
 import { createSerialQueue } from './serialQueue.js'
@@ -52,6 +52,7 @@ const INVITE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '') + '/functions/v1/in
 const ANON = import.meta.env.VITE_SUPABASE_KEY ?? ''
 const RESET_URL = (import.meta.env.VITE_SUPABASE_URL ?? '') + '/functions/v1/pin-reset'
 const DELETE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '') + '/functions/v1/account-delete'
+const EMAIL_PROFILE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '') + '/functions/v1/auth-email-profile'
 
 // Ключ локального кэша офлайн-разблокировки (свои хэш+соль+имя+роль).
 // Кэш лежит в ОБЩЕЙ login-базе (loginDb.meta), а не в персональной: офлайн-
@@ -89,6 +90,118 @@ export class LoginError extends Error {
     this.code = code // 'network' | 'locked' | 'invalid' | 'server' | 'session'
     this.retryAfter = retryAfter
   }
+}
+
+export async function sendEmailCode(email, createAccount) {
+  const { error } = await withTimeout(supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: createAccount },
+  }))
+  if (!error) return
+  if (!createAccount && ['otp_disabled', 'user_not_found', 'signup_disabled'].includes(error.code)) return
+  if (error.status === 429) throw new LoginError('locked', 'Подожди немного и запроси код снова.')
+  throw new LoginError('server', 'Не получилось отправить код. Попробуй чуть позже.')
+}
+
+export function verifyEmailCode(email, token) {
+  const generation = ++authGeneration
+  return sessionWrites(async () => {
+    if (generation !== authGeneration) throw new LoginError('cancelled', 'Вход отменен.')
+    const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
+    if (generation !== authGeneration) throw new LoginError('cancelled', 'Вход отменен.')
+    if (error?.status === 429) throw new LoginError('locked', 'Слишком много попыток. Подожди немного.')
+    if (error && (!error.status || error.status >= 500)) {
+      throw new LoginError('network', 'Не получилось проверить код. Проверь связь и попробуй еще раз.')
+    }
+    if (error || !data?.session) throw new LoginError('invalid', 'Код не подошел или истек. Запроси новый код.')
+    sessionPin = null
+    sessionPinUserId = null
+    return data.session.user.id
+  })
+}
+
+export function cancelEmailLogin(authId) {
+  return sessionWrites(async () => {
+    const { data } = await supabase.auth.getSession()
+    if (data?.session?.user?.id === authId) await finishLogout()
+  })
+}
+
+export function finishEmailLogin(expectedAuthId, credentials) {
+  const generation = authGeneration
+  return sessionWrites(async () => {
+    const active = () => {
+      if (generation !== authGeneration) throw new LoginError('cancelled', 'Вход отменен.')
+    }
+    active()
+    const { data } = await supabase.auth.getSession()
+    const session = data?.session
+    if (!session?.access_token || session.user?.id !== expectedAuthId) {
+      throw new LoginError('session', 'Сессия закончилась. Запроси новый код.')
+    }
+    const authId = session.user.id
+    const result = await fetchWithTimeout(EMAIL_PROFILE_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify(credentials ?? {}),
+    })
+    active()
+    const body = await result.json()
+    if (result.status === 401) throw new LoginError('session', 'Сессия закончилась. Запроси новый код.')
+    if (result.status === 403) throw new LoginError('closed', 'Сейчас не получилось открыть профиль по почте.')
+    if (result.status === 409 && body?.error === 'already_configured') {
+      throw new LoginError('configured', 'Вход по PIN уже настроен. Используй сохраненный логин и PIN.')
+    }
+    if (result.status === 409) throw new LoginError('taken', loginStatusText('taken'))
+    if (result.status === 400) throw new LoginError('invalid', 'Проверь логин, имя и PIN.')
+    if (!result.ok || !body) throw new LoginError('server', 'Не удалось завершить вход. Попробуй еще раз.')
+    if (body.status === 'needs_name' && !credentials) return null
+    const id = body.profile_id
+    if (body.status !== 'ready' || typeof id !== 'string' || !id) {
+      throw new LoginError('server', 'Не удалось завершить вход. Попробуй еще раз.')
+    }
+
+    const current = body.refresh_required
+      ? await supabase.auth.refreshSession()
+      : await supabase.auth.getSession()
+    const ready = current.data?.session
+    if (current.error || !ready) throw new LoginError('server', 'Не удалось обновить сессию. Попробуй еще раз.')
+    const foreign = (s) => s?.user?.id !== authId || sessionAppUserId(s) !== id
+    active()
+    if (foreign(ready)) throw new LoginError('session', 'Сессия изменилась. Войди по почте еще раз.')
+    const identity = await serverIdentity()
+    active()
+    if (!identity.known) throw new LoginError('network', 'Не удалось проверить вход. Попробуй еще раз.')
+    if (identity.id !== id) throw new LoginError('session', 'Сессия изменилась. Войди по почте еще раз.')
+
+    const profile = await withTimeout(supabase.from('users').select('id,name,role').eq('id', id).single())
+    const latest = await supabase.auth.getSession()
+    active()
+    if (foreign(latest.data?.session)) throw new LoginError('session', 'Сессия изменилась. Войди по почте еще раз.')
+    if (profile.error || profile.data?.id !== id) throw new LoginError('server', 'Не удалось открыть профиль. Попробуй еще раз.')
+    const user = { ...profile.data, emailLogin: true }
+    if (credentials) {
+      if (!body.verifier?.pin_hash || !body.verifier.pin_salt) throw new LoginError('server', 'Сервер не подтвердил сохранение PIN.')
+      await setLoginMeta(pinCacheKey(id), { ...body.verifier, name: user.name, role: user.role, emailLogin: true })
+      active()
+      rememberPin(id, credentials.pin)
+    }
+    return user
+  })
+}
+
+export async function enrollEmailPin(userId, credentials) {
+  await ensureOwnSession(userId)
+  const { data } = await supabase.auth.getSession()
+  if (sessionAppUserId(data.session) !== userId) throw new LoginError('session', 'Войди в свой профиль по почте.')
+  return finishEmailLogin(data.session.user.id, credentials)
+}
+
+export async function getEmailPinLogin(userId) {
+  await ensureOwnSession(userId)
+  const result = await withTimeout(supabase.rpc('my_email_pin_login'))
+  if (result.error) throw new LoginError('network', 'Не удалось проверить настройки входа.')
+  return result.data ?? null
 }
 
 // Онлайн-вход через auth-login. Возвращает { id, name, role }.
@@ -298,6 +411,21 @@ export async function requestPinReset(login) {
   if (res.status === 429) throw new LoginError('locked', 'Слишком много попыток — подожди немного.', body?.retry_after ?? null)
   if (!res.ok) throw new LoginError('server', 'Не получилось — попробуй позже.')
   return true
+}
+
+export async function resetPinByEmail(email, code, pin) {
+  const generation = authGeneration
+  const res = await fetchWithTimeout((import.meta.env.VITE_SUPABASE_URL ?? '') + '/functions/v1/email-pin-reset', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', apikey: ANON, authorization: `Bearer ${ANON}` },
+    body: JSON.stringify({ email, code, pin }),
+  })
+  const body = await res.json()
+  if (res.status === 409) throw new LoginError('unavailable', 'Для этой почты сброс PIN недоступен. Попробуй «Войти по почте».')
+  if (res.status === 401) throw new LoginError('invalid', 'Код не подошел или истек. Запроси новый код.')
+  if (body?.error === 'reset_login_failed') throw new LoginError('reset_login_failed', 'PIN сменен. Войди с новым PIN.')
+  if (res.status !== 429 && !res.ok) throw new LoginError('server', 'Не удалось подтвердить сброс. Попробуй войти с новым PIN или запроси новый код.')
+  return adoptReset(res, body, pin, () => generation !== authGeneration)
 }
 
 // Жива ли ссылка сброса: 'ok' | 'invalid'.
