@@ -6,7 +6,6 @@ import NewPinFields, { newPinProblem } from './NewPinFields.jsx'
 import RecoveryCodeView from './RecoveryCodeView.jsx'
 import BusyText from '../ui/BusyText.jsx'
 import BackButton from '../ui/BackButton.jsx'
-import EmailLoginForm from '../auth/EmailLoginForm.jsx'
 
 function errText(e) {
   if (e instanceof LoginError && e.code === 'locked' && e.retryAfter) {
@@ -15,8 +14,6 @@ function errText(e) {
   return resetErrorText(e instanceof LoginError ? e.code : 'server')
 }
 
-// Для почтового аккаунта новый PIN подтверждается одноразовым кодом из письма.
-// Еще два способа восстановления:
 //   • Telegram — бот присылает одноразовую ссылку (если Telegram привязан в Профиле).
 //     Ответ один и тот же при любом логине: по экрану не выяснить, есть ли учетка;
 //   • код восстановления — логин + код + новый PIN → сразу вход; старый код гаснет,
@@ -82,22 +79,12 @@ export default function ForgotPin({ initialLogin = '', onBack, onLogin }) {
     try { await onLogin(user) } catch { if (alive.current) setWay('login-failed') }
   }
 
-  if (way === 'email') return (
-    <EmailLoginForm mode="reset" onLogin={onLogin} onBack={() => setWay('tg')} backLabel="Назад к восстановлению" />
-  )
-
   const header = (
     <div className="login-form-head">
       {way !== 'new-code' && <BackButton label="Назад к входу" disabled={busy && way !== 'login-failed'} onClick={onBack} />}
       <h1 className="title">Забыл PIN</h1>
     </div>
   )
-  const emailButton = (
-    <button type="button" className="btn login-secondary" disabled={busy} onClick={() => { setError(''); setWay('email') }}>
-      Сбросить PIN по почте
-    </button>
-  )
-
   if (way === 'login-failed') return <>
     {header}
     <p role="alert">{resetErrorText('reset_login_failed')}</p>
@@ -122,7 +109,6 @@ export default function ForgotPin({ initialLogin = '', onBack, onLogin }) {
         </p>
         <p className="muted invite-note">Если ссылка не пришла, попробуй другой способ или обратись к администратору.</p>
         <div className="invite-actions">
-          {emailButton}
           <button type="button" className="btn primary" onClick={() => { setError(''); setWay('code') }}>Ввести код</button>
         </div>
       </>
@@ -155,7 +141,6 @@ export default function ForgotPin({ initialLogin = '', onBack, onLogin }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Проверяю…' : 'Сменить PIN и войти'}</button>
         <button type="button" className="btn ghost" disabled={busy} onClick={() => { setError(''); setWay('tg') }}>Через Telegram</button>
-        {emailButton}
       </form>
     )
   }
@@ -168,7 +153,6 @@ export default function ForgotPin({ initialLogin = '', onBack, onLogin }) {
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" type="submit" disabled={busy}>{busy ? <BusyText>Отправляю</BusyText> : 'Прислать ссылку в Telegram'}</button>
       <button type="button" className="btn ghost" disabled={busy} onClick={() => { setError(''); setWay('code') }}>Нет Telegram? Восстановить кодом</button>
-      {emailButton}
       <p className="muted invite-note">Если восстановить доступ не получается, попроси админа сбросить PIN.</p>
     </form>
   )

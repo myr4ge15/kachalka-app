@@ -5,15 +5,15 @@ import {
   login as authLogin, verifyPinOffline, dropForeignSession,
   knownAccounts, forgetAccount, rejectCachedPin, LoginError,
 } from '../lib/auth.js'
+import { useJoinRequest } from '../hooks/useJoinRequest.js'
 import AppMark from '../components/app/AppMark.jsx'
 import BackButton from '../components/ui/BackButton.jsx'
+import JoinRequestForm from '../components/auth/JoinRequestForm.jsx'
+import JoinStatusCard from '../components/auth/JoinStatusCard.jsx'
 import NameLoginForm from '../components/auth/NameLoginForm.jsx'
 import PinPad from '../components/auth/PinPad.jsx'
 import ForgotPin from '../components/recovery/ForgotPin.jsx'
 import Chevron from '../components/ui/Chevron.jsx'
-import EmailLoginForm, { pendingEmailLogin } from '../components/auth/EmailLoginForm.jsx'
-import Icon from '../components/ui/Icon.jsx'
-
 // Экран входа (v6.12.0).
 //   • Пикер показывает ТОЛЬКО учетки, уже входившие на этом устройстве (есть
 //     офлайн-кэш PIN). Список всех участников экран больше не запрашивает: кто
@@ -21,21 +21,27 @@ import Icon from '../components/ui/Icon.jsx'
 //   • Новое устройство (или другой человек) — «Войти по имени»: имя + PIN, онлайн.
 //     Сервер прощает регистр, пробелы и знаки и узнает однозначное начало имени.
 //   • «Забыть на этом устройстве» — убрать учетку из пикера (на экране PIN).
-//   • «Забыл PIN?» — сброс по почте, ссылка от бота в Telegram или код восстановления
+//   • «Запросить доступ» (до 6.16.0 — «Запросить приглашение», до 6.14.1 — «Попросить приглашение», до 6.13.3 — «Хочу в круг») — заявка владельцу; одобрено → регистрация по приглашению
+//     (onInvite(token) → InviteScreen).
+//   • «Забыл PIN?» (П1, v6.18.0) — ссылка от бота в Telegram или код восстановления
 //     (components/recovery/ForgotPin.jsx), без админа.
+// Части экрана (аудит 14.10): заявка и ее опрос — hooks/useJoinRequest.js, ее статус —
+// components/auth/JoinStatusCard.jsx, вход по логину — NameLoginForm.jsx, клавиатура PIN —
+// PinPad.jsx. Здесь — режимы экрана и проверка PIN (сервер, затем кэш).
 // Сколько ждать сервер при входе с пикера, прежде чем открыть приложение по кэшу.
 const LOGIN_ONLINE_TIMEOUT_MS = 8000
 // Коды LoginError, при которых сервер «не ответил» (а не «отказал»).
 const SERVER_DOWN = new Set(['network', 'server'])
 
-export default function LoginScreen({ onLogin }) {
+export default function LoginScreen({ onLogin, onInvite }) {
   const [known, setKnown] = useState([])
-  const [mode, setMode] = useState('loading') // 'loading' | 'pick' | 'pin' | 'name' | 'register' | 'email' | 'forgot'
+  const [mode, setMode] = useState('loading') // 'loading' | 'pick' | 'pin' | 'name' | 'join' | 'forgot'
   const [selected, setSelected] = useState(null)
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmForget, setConfirmForget] = useState(false)
+  const join = useJoinRequest(onInvite)
   // Синхронный замок «попытка в полете»: setBusy(true) применяется асинхронно,
   // поэтому гонка backspace+перенабор до 4 цифр могла вызвать submit() дважды до
   // ре-рендера (лишняя попытка → инфляция серверного счетчика блокировки).
@@ -54,7 +60,7 @@ export default function LoginScreen({ onLogin }) {
       // Перенос «загрузочной зоны» со старой общей базы (ростер + офлайн-кэш PIN).
       await migrateLoginZone()
       const list = await reloadKnown().catch(() => [])
-      if (alive.current) setMode(pendingEmailLogin() || (list.length ? 'pick' : 'name'))
+      if (alive.current) setMode(list.length ? 'pick' : 'name')
     }
     load()
   }, [])
@@ -158,25 +164,37 @@ export default function LoginScreen({ onLogin }) {
     }
   }
 
-  const accountActions = (
+  const accountActions = !join.pending && (
     <div className="login-actions">
-      <button className="btn login-secondary" disabled={busy} onClick={() => setMode('email')}>
-        <Icon name="mail" size={20} /> Войти по почте
-      </button>
       <p className="login-divider">Впервые здесь?</p>
-      <button className="btn login-register" disabled={busy} onClick={() => setMode('register')}>Создать аккаунт</button>
+      <button className="btn login-register" disabled={busy} onClick={() => setMode('join')}>Запросить доступ</button>
     </div>
+  )
+
+  // Статус заявки «Запросить доступ» (над формами входа).
+  const joinCard = (
+    <JoinStatusCard
+      pending={join.pending}
+      joinNote={join.joinNote}
+      onInvite={onInvite}
+      onCheck={join.checkJoin}
+      onForget={join.forget}
+      onClearNote={join.clearNote}
+    />
   )
 
   if (mode === 'loading') {
     return <div key={mode} className="screen center"><p className="muted">Загрузка…</p></div>
   }
 
-  if (mode === 'email' || mode === 'register') {
+  if (mode === 'join') {
     return (
       <div key={mode} className="screen center">
         <div className="card login-card invite-card">
-          <EmailLoginForm mode={mode} onLogin={onLogin} onBack={goPick} />
+          <JoinRequestForm
+            onBack={goPick}
+            onSubmitted={(p) => { join.submitted(p); goPick() }}
+          />
         </div>
       </div>
     )
@@ -201,6 +219,7 @@ export default function LoginScreen({ onLogin }) {
           )}
           <AppMark />
           <h1 className="title login-heading">Вход в журнал</h1>
+          {!busy && joinCard}
           <NameLoginForm busy={busy} setBusy={setBusy} onLogin={onLogin} showError={showError}
             error={error} setError={setError} onForgot={() => { setError(''); setMode('forgot') }} />
           {accountActions}
@@ -215,6 +234,7 @@ export default function LoginScreen({ onLogin }) {
         <div className="card login-card">
           <AppMark />
           <h1 className="title login-heading">Вход в журнал</h1>
+          {joinCard}
           <div className="user-list">
             {known.map((u) => (
               <button key={u.id} className="user-btn" onClick={() => pickUser(u)}>
