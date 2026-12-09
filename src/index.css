@@ -4079,7 +4079,8 @@ label.act.busy { opacity: .55; pointer-events: none; }
 .splash-upd-track { opacity: .16; }
 #splash-upd-fill, .splash-upd-check { stroke-dasharray: 100; stroke-dashoffset: 100; }
 #splash-upd-value { color: var(--text); }
-.splash-upd-bar--busy svg { animation: splash-ring-spin 1.3s linear infinite; }
+.splash-upd-bar--spinning .splash-upd-ring { transform-origin: center; animation: splash-ring-spin 1.3s linear infinite paused; }
+.splash-upd-bar--busy .splash-upd-ring { animation-play-state: running; }
 .splash-upd-bar--busy #splash-upd-fill { stroke-dashoffset: 76; }
 @keyframes splash-ring-spin { to { transform: rotate(360deg); } }
 .splash-upd-cap { margin: 0; font: 600 var(--fs-small)/1.4 Onest, sans-serif; color: var(--muted); }
@@ -4090,7 +4091,7 @@ label.act.busy { opacity: .55; pointer-events: none; }
 .splash-resume .splash-upd[hidden] { display: flex; }
 .splash-resume .splash-upd[hidden] #splash-upd-fill { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .splash-upd, .splash-upd-bar--busy svg { animation: none; }
+  .splash-upd, .splash-upd-bar--spinning .splash-upd-ring { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .splash, .splash--out .splash-logo { transition: none; }

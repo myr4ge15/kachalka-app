@@ -127,3 +127,42 @@ test('после загрузки целевой версии кольцо га�
   await page.screenshot({ path: 'desk-previews/update-ready.png' })
   await expect(page.locator('#splash')).toHaveCount(0)
 })
+
+test('первый процент продолжает дугу с текущего угла вращения', async ({ page }) => {
+  await page.goto('./')
+  const results = await page.evaluate(async () => {
+    const { splashUpdateUi } = await import('/kachalka-app/src/lib/splashBoot.js')
+    const html = await (await fetch(location.href)).text()
+    const template = new DOMParser().parseFromString(html, 'text/html').querySelector('#splash')
+    const samples = []
+    for (const phase of [250, 710, 1050]) {
+      document.querySelector('#splash')?.remove()
+      const root = template.cloneNode(true)
+      document.body.prepend(root)
+      const ui = splashUpdateUi(document, root)
+      const ring = root.querySelector('.splash-upd-ring')
+      const fill = root.querySelector('#splash-upd-fill')
+      ui.start('2.3.0')
+      const spin = ring.getAnimations()[0]
+      await spin.ready
+      spin.currentTime = phase
+      ui.progress({ pct: 0 })
+      const before = getComputedStyle(ring).transform
+      ui.progress({ pct: 3 })
+      const after = getComputedStyle(ring).transform
+      const initialOffset = parseFloat(getComputedStyle(fill).strokeDashoffset)
+      await Promise.all(fill.getAnimations().map(animation => animation.finished))
+      samples.push({ before, after, paused: spin.playState, initialOffset,
+        endOffset: parseFloat(getComputedStyle(fill).strokeDashoffset) })
+    }
+    return samples
+  })
+  for (const sample of results) {
+    expect(sample.after).toBe(sample.before)
+    expect(sample.after).not.toBe('none')
+    expect(sample.paused).toBe('paused')
+    expect(sample.initialOffset).toBeCloseTo(76)
+    expect(sample.endOffset).toBe(97)
+  }
+  expect(new Set(results.map(sample => sample.after)).size).toBe(3)
+})

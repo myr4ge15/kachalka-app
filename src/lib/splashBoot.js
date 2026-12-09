@@ -135,6 +135,14 @@ export function splashUpdateUi(doc, root, {
   let finishSpeed = 0
   let first = null
   let onFull = null // ждет installing(): полоска на 100%
+  const stopSpinner = () => {
+    if (!bar.classList.contains('splash-upd-bar--busy')) return
+    // CSS ставит вращение на паузу в текущем положении. Длину дуги
+    // плавно переводим от бегущего сектора к фактическому проценту.
+    const offset = doc.defaultView.getComputedStyle(fill).strokeDashoffset
+    bar.classList.remove('splash-upd-bar--busy')
+    if (!reduce && offset) fill.animate?.([{ strokeDashoffset: offset }, {}], { duration: 300, easing: 'ease-out' })
+  }
   const paint = () => {
     fill.style.strokeDashoffset = String(100 - shown)
     value.textContent = Math.floor(shown) + '%'
@@ -175,12 +183,12 @@ export function splashUpdateUi(doc, root, {
       bar.setAttribute('aria-label', `Загрузка обновления v${version}`)
       value.textContent = ''
       cap.textContent = 'Загружаем обновление'
-      bar.classList.add('splash-upd-bar--busy')
+      bar.classList.add('splash-upd-bar--spinning', 'splash-upd-bar--busy')
       box.hidden = false
     },
     progress(p) {
-      if (!p) return
-      bar.classList.remove('splash-upd-bar--busy')
+      if (!p || (!first && p.pct === 0)) return
+      stopSpinner()
       const t = now()
       if (!first) {
         first = { t, pct: p.pct }
@@ -191,7 +199,7 @@ export function splashUpdateUi(doc, root, {
       bar.setAttribute('aria-valuenow', String(target))
     },
     installing() {
-      bar.classList.remove('splash-upd-bar--busy')
+      stopSpinner()
       bar.setAttribute('aria-valuenow', '100')
       return new Promise((resolve) => {
         onFull = resolve
