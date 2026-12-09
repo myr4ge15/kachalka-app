@@ -10,7 +10,7 @@
 // случается ровно тогда, когда должна.
 // ============================================================================
 import { test, expect } from '@playwright/test'
-import { seedAndLogin, setOnline, switchableOnline } from './helpers.js'
+import { enterPin, seedAndLogin, setOnline, switchableOnline } from './helpers.js'
 
 // Вернуться в приложение: visibilitychange при видимой вкладке (lib/appEvents.js onResume).
 async function comeBack(page) {
@@ -35,7 +35,7 @@ const currentVersion = (page) =>
 
 test('новая версия на сервере — возврат перезагружает приложение, второй раз за сессию — нет', async ({ page, context }) => {
   let server = null
-  await setup(page, context, () => server)
+  const user = await setup(page, context, () => server)
   server = '99.0.0'
 
   await setOnline(page, true, { fire: false })
@@ -47,7 +47,9 @@ test('новая версия на сервере — возврат перез�
   // Адрес без ?push=, флаг «уже перезагружались за эту версию» стоит.
   expect(new URL(page.url()).searchParams.has('push')).toBe(false)
   expect(await page.evaluate(() => sessionStorage.getItem('gym_app_update_resume'))).toBe('99.0.0')
-  await expect(page.getByRole('navigation', { name: 'Разделы' })).toBeVisible() // сессия на месте
+  await page.getByRole('button', { name: user.name }).click()
+  await enterPin(page, user.pin)
+  await expect(page.getByRole('navigation', { name: 'Разделы' })).toBeVisible()
 
   // Тот же сервер, второй возврат: сплэш уже отпустил внутрь — не держим его снова.
   await setOnline(page, true, { fire: false })
