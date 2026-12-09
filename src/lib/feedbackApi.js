@@ -141,7 +141,20 @@ export async function listMyFeedback(userId) {
   if (!await hasSession(userId)) throw new FeedbackError('no_session')
   const rows = (await rpc('my_feedback')) ?? []
   await cacheFeedbackReplies(userId, rows)
-  return withScreenshotCounts(await withAdditions(rows))
+  let items = rows
+  if (rows.some((r) => r.status === 'merged')) {
+    const links = await rpc('my_feedback_parents')
+    const parents = new Map((links ?? []).map((link) => [link.source_id, link.parent]))
+    const byId = new Map(rows.map((r) => [r.id, r]))
+    for (const row of rows) {
+      const parent = parents.get(row.id)
+      if (!parent) continue
+      byId.set(row.id, { ...row, merged_into: parent.id })
+      if (!byId.has(parent.id)) byId.set(parent.id, parent)
+    }
+    items = [...byId.values()]
+  }
+  return withScreenshotCounts(await withAdditions(items))
 }
 
 // Дополнения (v8.6.0) — к строкам списка полем additions: [{ n, body, created_at }].

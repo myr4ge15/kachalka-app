@@ -61,6 +61,17 @@ beforeEach(() => {
 })
 
 describe('FeedbackScreen', () => {
+  it('из закрытого дополнения открывает основную заявку автора', async () => {
+    setup({ list: async () => [
+      { ...ROW, id: 'child', status: 'merged', body: 'Дополнение', merged_into: 'parent' },
+      { ...ROW, id: 'parent', status: 'new', reply: '', replied_at: null },
+    ] }, { focusId: 'child' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Открыть основное обращение' }))
+    expect(screen.getByRole('tab', { name: /Открытые · 1/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Пропал подход')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Дополнить' })).toBeInTheDocument()
+  })
+
   it('черновик: ушли с экрана и вернулись — текст и загруженный скриншот на месте (fb_4d192432)', async () => {
     const first = setupWith()
     await formReady()

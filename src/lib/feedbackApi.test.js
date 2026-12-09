@@ -89,6 +89,14 @@ describe('submitFeedback', () => {
 })
 
 describe('свои обращения', () => {
+  it('подтягивает основную заявку за пределами последних закрытых', async () => {
+    const parent = { id: 'p', status: 'resolved' }
+    const child = { id: 'c', status: 'merged' }
+    mocks.rpc.mockImplementation(async (name) => ({ data: name === 'my_feedback' ? [child]
+      : name === 'my_feedback_parents' ? [{ source_id: 'c', parent }] : [] }))
+    expect(await listMyFeedback('me')).toEqual([{ ...child, merged_into: 'p' }, parent])
+  })
+
   it('список и непрочитанные ответы', async () => {
     const rows = [{ reply: 'да', replied_at: '2026-10-05T10:00:00Z', reply_seen_at: null }]
     mocks.rpc.mockResolvedValue({ data: rows })

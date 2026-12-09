@@ -88,18 +88,20 @@ export default function FeedbackScreen({ user, onBack, focusId = null, fromScree
   // Новое обращение в фокусе на уже открытом экране (16.10, fb_bb404b7e: экран оставался на
   // прежнем) — вкладку снова выбирает список (myFeedbackTab по focusId).
   const [focusSeen, setFocusSeen] = useState(focusId)
+  const [activeId, setActiveId] = useState(focusId)
   if (focusId !== focusSeen) {
     setFocusSeen(focusId)
+    setActiveId(focusId)
     if (focusId) setTab(null)
   }
 
   // Пуш привел к конкретному обращению — прокрутить к нему, когда список появился.
   useEffect(() => {
-    if (!focusId || !list?.length) return
-    document.getElementById(`fb-${focusId}`)?.scrollIntoView?.({ block: 'center' })
-  }, [focusId, list])
+    if (!activeId || !list?.length) return
+    document.getElementById(`fb-${activeId}`)?.scrollIntoView?.({ block: 'center' })
+  }, [activeId, list])
 
-  const cur = tab ?? myFeedbackTab(list, focusId)
+  const cur = tab ?? myFeedbackTab(list, activeId)
   const openRows = (list ?? []).filter((r) => isOpenStatus(r.status))
   const closedRows = (list ?? []).filter((r) => !isOpenStatus(r.status))
   const shown = cur === 'open' ? openRows : closedRows
@@ -247,7 +249,7 @@ export default function FeedbackScreen({ user, onBack, focusId = null, fromScree
           <ul className="admin-list fb-list">
             {shown.map((r) => (
               <MyFeedbackItem key={r.id} row={r} userId={user.id} api={api} online={online}
-                fresh={fresh.has(r.id)} focus={r.id === focusId} onReload={() => reload()}
+                fresh={fresh.has(r.id)} focus={r.id === activeId} onParent={(id) => { setActiveId(id); setTab(myFeedbackTab(list, id)) }} onReload={() => reload()}
                 onSeen={(id) => setSeenFresh((cur) => new Set(cur).add(id))} />
             ))}
           </ul>

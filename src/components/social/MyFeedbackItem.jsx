@@ -18,7 +18,7 @@ import Icon from '../ui/Icon.jsx'
 // дате; отдельную «Свернуть» внизу убрали (9.3.3) — стрелки и тапа по шапке хватает. Вложения — внутри «Дополнить» / «Открыть снова» (fb_a4e36c94).
 // Метка «новый» гаснет, как только обращение раскрыли (9.3.3); подсветка ответа внутри остается.
 // Пропсы: row, userId, api, online, fresh (ответ новый), focus (пришли пушем), onSeen(id), onReload().
-export default function MyFeedbackItem({ row: r, userId, api, online, fresh = false, focus = false, onSeen, onReload }) {
+export default function MyFeedbackItem({ row: r, userId, api, online, fresh = false, focus = false, onParent, onSeen, onReload }) {
   const [open, setOpen] = useState(focus)
   const [seen, setSeen] = useState(focus)
   // Пришли к этому обращению уже при открытом экране (новое уведомление) — раскрыть.
@@ -79,6 +79,9 @@ export default function MyFeedbackItem({ row: r, userId, api, online, fresh = fa
       {open && (
         <>
           <p className="fb-body">{r.body}</p>
+          {r.merged_into && <button type="button" className="btn ghost" onClick={() => onParent(r.merged_into)}>
+            Открыть основное обращение
+          </button>}
           {/* Вложения по месту (fb_37f0c1a8): приложенное с дополнением — под ним, а не общим блоком. */}
           {r.screenshot_count > 0 ? <FeedbackPhotos id={r.id} kind="screenshots" indices={groups.base}
             load={api.media} lazy disabled={!online} label="Вложение к обращению" />

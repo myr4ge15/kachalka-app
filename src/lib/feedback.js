@@ -77,6 +77,7 @@ export const STATUS_LABEL = {
   new: 'Новое',
   in_progress: 'В работе',
   backlog: 'В бэклоге',
+  merged: 'Объединено',
   resolved: 'Решено',
   declined: 'Не будем делать',
 }

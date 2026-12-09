@@ -173,13 +173,13 @@ function FeedbackCard({ row, online, api, editing, onEdit, onSaved }) {
           )}
         </div>
       )}
-      {editing
+      {row.status !== 'merged' && (editing
         ? <FeedbackEditor row={row} online={online} api={api} onCancel={onEdit} onSaved={onSaved} />
         : (
           <button className="btn ghost fb-edit-btn" onClick={onEdit} disabled={!online}>
             {row.reply ? 'Изменить ответ или статус' : 'Ответить / сменить статус'}
           </button>
-        )}
+        ))}
     </li>
   )
 }
