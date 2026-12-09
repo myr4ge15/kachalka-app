@@ -101,7 +101,23 @@ test('после загрузки целевой версии кольцо га�
     sessionStorage.setItem('gym_app_splash_resume', '1')
     sessionStorage.setItem('gym_app_update_tried', target)
   }, version)
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  // Оставляем браузер на первом кадре нового документа до запуска приложения.
+  let resume
+  const waiting = new Promise(resolve => { resume = resolve })
+  await page.route('**/src/main.jsx', async route => { await waiting; await route.continue() })
+  await page.reload({ waitUntil: 'commit' })
+  try {
+    const value = page.locator('#splash-upd-value')
+    await expect(value).toBeVisible()
+    await expect(value).toHaveText('100%')
+    await expect(page.locator('#splash-upd-fill')).toHaveCSS('stroke-dashoffset', '0px')
+    const text = await value.boundingBox()
+    const ring = await page.locator('.splash-upd-track').boundingBox()
+    expect(ring.width - text.width).toBeGreaterThan(14)
+    await page.screenshot({ path: 'desk-previews/update-installing.png' })
+  } finally {
+    resume()
+  }
   const status = page.locator('#splash-upd-cap')
   await expect(status).toHaveText('Готово')
   const check = page.locator('.splash-upd-check')

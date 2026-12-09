@@ -12,7 +12,6 @@ import { startSplash } from './lib/splashBoot.js'
 import { startPushListener } from './lib/pushIntent.js'
 import { resetFromUrl } from './lib/recovery.js'
 import { initErrorReporter } from './lib/errorReporter.js'
-import './index.css'
 
 // Отчеты об ошибках (lib/errorReport.js): только при заданном VITE_HAWK_TOKEN, иначе пустышка.
 initErrorReporter({ token: import.meta.env.VITE_HAWK_TOKEN, release: releaseKey({ version: __APP_VERSION__ }) })

@@ -4072,7 +4072,7 @@ label.act.busy { opacity: .55; pointer-events: none; }
 .splash-upd[hidden] { display: none; }
 .splash-upd-title { margin: 0; font-size: 16px; font-weight: 700; }
 .splash-upd-bar {
-  position: relative; display: grid; place-items: center; width: 60px; height: 60px;
+  position: relative; display: grid; place-items: center; width: 76px; height: 76px;
   color: var(--acc); font: 600 15px/1 Onest, sans-serif;
 }
 .splash-upd-bar svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
@@ -4086,6 +4086,9 @@ label.act.busy { opacity: .55; pointer-events: none; }
 .splash-upd--note .splash-upd-bar { display: none; }
 .splash-upd--note .splash-upd-cap { font-size: var(--fs-meta); }
 .splash-resume .splash-upd { animation: none; }
+/* Между документами сохраняем последний кадр установки до старта JS. */
+.splash-resume .splash-upd[hidden] { display: flex; }
+.splash-resume .splash-upd[hidden] #splash-upd-fill { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) {
   .splash-upd, .splash-upd-bar--busy svg { animation: none; }
 }

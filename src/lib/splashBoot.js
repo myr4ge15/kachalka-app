@@ -45,6 +45,7 @@ export function startSplash({
   }
   // После обновления штанга уже собрана (.splash-resume, accent-boot.js) — ждать конца сборки незачем.
   const resumed = doc?.documentElement?.classList.contains('splash-resume')
+  if (resumed && !installedVersion) doc.documentElement.classList.remove('splash-resume')
   const maybeHide = () => { if (appReady && updateDone) setTimer(hide, splashDelay(now(), reduce || resumed)) }
   onReady(() => { appReady = true; maybeHide() })
   let check
@@ -163,6 +164,7 @@ export function splashUpdateUi(doc, root, {
       root.style.setProperty('--splash-loop-delay', `${splashDelay(now(), reduce)}ms`)
       root.classList.add('splash--updating')
       bar.setAttribute('aria-label', `Загрузка обновления v${version}`)
+      value.textContent = ''
       cap.textContent = 'Загружаем обновление'
       bar.classList.add('splash-upd-bar--busy')
       box.hidden = false
@@ -199,7 +201,7 @@ export function splashUpdateUi(doc, root, {
       const ring = bar.querySelector('.splash-upd-ring')
       const check = bar.querySelector('.splash-upd-check')
       const fade = { opacity: [1, 0] }
-      if (check.animate) {
+      if (check.animate && !reduce) {
         ring.animate(fade, { duration: CHECK_MS, fill: 'forwards' })
         value.animate(fade, { duration: CHECK_MS * .26, fill: 'forwards' })
         const drawing = check.animate([{ strokeDashoffset: '100', opacity: 0 }, { strokeDashoffset: '0', opacity: 1 }],

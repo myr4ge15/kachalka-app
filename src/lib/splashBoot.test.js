@@ -290,7 +290,8 @@ describe('сплэш после обновления', () => {
       runUpdate() { checked = true; return 'retried' },
     })
     expect(checked).toBe(!installedVersion)
-    expect($('splash-upd-cap').textContent).toBe(installedVersion ? 'Готово' : '')
+    expect($('splash-upd').hidden).toBe(!installedVersion)
+    if (installedVersion) expect($('splash-upd-cap').textContent).toBe('Готово')
   })
 
   it('обычный запуск: сборка на месте', () => {
