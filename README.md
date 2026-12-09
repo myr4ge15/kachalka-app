@@ -180,21 +180,44 @@ kachalka-app можно добавить на главный экран теле
 
 ### iPhone · Safari
 
-| 1. Нажми кнопку меню слева от адреса. | 2. Нажми **«Поделиться»**. | 3. Выбери **Добавить на экран «Домой»**. |
-|---|---|---|
-| <img src="docs/screenshots/pwa-ios-safari-menu.png" width="250" alt="Кнопка меню Safari слева в нижней адресной строке"> | <img src="docs/screenshots/pwa-ios-safari-share.png" width="250" alt="Пункт «Поделиться» в меню Safari"> | <img src="docs/screenshots/pwa-ios-safari-home.png" width="250" alt="Добавить kachalka-app на экран «Домой»"> |
+<table>
+  <tr>
+    <th width="33%" align="center">1. Нажми кнопку меню слева от адреса.</th>
+    <th width="33%" align="center">2. Нажми <strong>«Поделиться»</strong>.</th>
+    <th width="33%" align="center">3. Выбери <strong>Добавить на экран «Домой»</strong>.</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/pwa-ios-safari-menu.png" width="250" alt="Кнопка меню Safari слева в нижней адресной строке"></td>
+    <td align="center" valign="top"><img src="docs/screenshots/pwa-ios-safari-share.png" width="250" alt="Пункт «Поделиться» в меню Safari"></td>
+    <td align="center" valign="top"><img src="docs/screenshots/pwa-ios-safari-home.png" width="250" alt="Добавить kachalka-app на экран «Домой»"></td>
+  </tr>
+</table>
 
 ### iPhone · Chrome
 
-| 1. Нажми **«Поделиться»** — квадрат со стрелкой вверх справа в адресной строке. | 2. Выбери **Добавить на экран «Домой»**. |
-|---|---|
-| <img src="docs/screenshots/pwa-ios-chrome-share.png" width="250" alt="Кнопка «Поделиться» справа от адреса kachalka-app.ru в Chrome"> | <img src="docs/screenshots/pwa-ios-chrome-home.png" width="250" alt="Добавить kachalka-app на экран «Домой» из Chrome"> |
+<table>
+  <tr>
+    <th width="50%" align="center">1. Нажми <strong>«Поделиться»</strong> — квадрат со стрелкой вверх справа в адресной строке.</th>
+    <th width="50%" align="center">2. Выбери <strong>Добавить на экран «Домой»</strong>.</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/pwa-ios-chrome-share.png" width="250" alt="Кнопка «Поделиться» справа от адреса kachalka-app.ru в Chrome"></td>
+    <td align="center" valign="top"><img src="docs/screenshots/pwa-ios-chrome-home.png" width="250" alt="Добавить kachalka-app на экран «Домой» из Chrome"></td>
+  </tr>
+</table>
 
 ### Android · Яндекс Браузер
 
-| 1. Нажми **⋮** справа от адреса внизу экрана. | 2. Выбери **«Добавить ярлык на рабочий стол»** — строку под «Добавить на Табло». |
-|---|---|
-| <img src="docs/screenshots/pwa-android-yandex-menu.png" width="250" alt="Три точки справа от адреса kachalka-app.ru в Яндекс Браузере"> | <img src="docs/screenshots/pwa-android-yandex-shortcut.png" width="250" alt="Пункт «Добавить ярлык на рабочий стол» в меню Яндекс Браузера"> |
+<table>
+  <tr>
+    <th width="50%" align="center">1. Нажми <strong>⋮</strong> справа от адреса внизу экрана.</th>
+    <th width="50%" align="center">2. Выбери <strong>«Добавить ярлык на рабочий стол»</strong> — строку под «Добавить на Табло».</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/pwa-android-yandex-menu.png" width="250" alt="Три точки справа от адреса kachalka-app.ru в Яндекс Браузере"></td>
+    <td align="center" valign="top"><img src="docs/screenshots/pwa-android-yandex-shortcut.png" width="250" alt="Пункт «Добавить ярлык на рабочий стол» в меню Яндекс Браузера"></td>
+  </tr>
+</table>
 
 ## Сторонние материалы
 
