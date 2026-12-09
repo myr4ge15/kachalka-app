@@ -187,8 +187,11 @@ export function splashUpdateUi(doc, root, {
       if (!p) return
       bar.classList.remove('splash-upd-bar--busy')
       const t = now()
-      if (!first) first = { t, pct: p.pct }
-      else if (t - first.t >= 500 && p.pct > first.pct) pace = ((p.pct - first.pct) / (t - first.t)) * 1000
+      if (!first) {
+        first = { t, pct: p.pct }
+        shown = target = p.pct
+        paint()
+      } else if (t - first.t >= 500 && p.pct > first.pct) pace = ((p.pct - first.pct) / (t - first.t)) * 1000
       moveTo(p.pct)
       bar.setAttribute('aria-valuenow', String(p.pct))
       // Подпись — проценты (26.10.2026): «30 из 32» — число файлов, человеку оно ничего не говорит.

@@ -249,14 +249,15 @@ describe('runLaunchUpdate: порядок применения', () => {
 })
 
 describe('runLaunchUpdate: прогресс', () => {
-  it('файлы, что уже были в кэше, в расчет не идут', async () => {
+  it('после повторного открытия учитывает файлы этой сборки, оставшиеся в кэше', async () => {
     const h = harness({
       ...installing(),
-      swText: 'precacheAndRoute([{url:"assets/old.js",revision:null},{url:"f0.js",revision:null},{url:"f1.js",revision:null}])',
+      swText: manifest(5),
       onTick: (t, x) => { if (t >= 500) x.reg.waiting = waitingWorker() },
     })
+    for (const i of [0, 1, 2]) h.cached.add(fileKey(i))
     expect(await h.run()).toBe('applied')
-    expect(h.ui.progress.mock.calls[0][0]).toEqual({ done: 0, total: 2, pct: 0 })
+    expect(h.ui.progress.mock.calls[0][0]).toEqual({ done: 3, total: 5, pct: 60 })
   })
 
   it('манифест запрашивается один раз, а не на каждом шаге', async () => {

@@ -141,9 +141,8 @@ export async function runLaunchUpdate({
 
   let worker = reg.waiting
   if (!worker) {
-    const before = await precacheKeys(cachesApi)
     reg.update().catch(() => {})
-    let needed = null // ключи новой сборки, которых не было в кэше
+    let needed = null // весь манифест: знаменатель остается тем же при повторном запуске
     while (keepWaiting()) {
       if (reg.waiting) { worker = reg.waiting; break }
       const inst = reg.installing
@@ -154,7 +153,7 @@ export async function runLaunchUpdate({
             const res = await fetchFn(inst.scriptURL, { cache: 'no-store' })
             return res.ok ? res.text() : ''
           })(), Math.max(deadline - now(), STALL_MS))
-          needed = parsePrecacheManifest(text).map((e) => precacheKey(e, inst.scriptURL)).filter((k) => !before.has(k))
+          needed = parsePrecacheManifest(text).map((e) => precacheKey(e, inst.scriptURL))
         } catch { needed = [] }
       }
       if (needed?.length) {
