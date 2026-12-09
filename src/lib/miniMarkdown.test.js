@@ -20,12 +20,15 @@ describe('parseMarkdown', () => {
     expect(parseMarkdown('Шаги:\n1. раз\n2. два').map((b) => b.type)).toEqual(['p', 'ol'])
   })
 
-  it('docs/quick-start.md разбирается целиком: 15 разделов, сканер и итог', () => {
+  it('краткий маршрут открывает инструкцию перед справочными разделами', () => {
     const blocks = parseMarkdown(quickStart)
     const h2 = blocks.filter((b) => b.type === 'h' && b.level === 2)
     expect(h2).toHaveLength(16)
     expect(h2[0].text).toBe('1. Регистрация и вход')
-    expect(h2.at(-1).text).toBe('Если совсем коротко')
+    const intro = blocks.slice(0, blocks.indexOf(h2[0]))
+    expect(intro).toContainEqual({ type: 'h', level: 3, text: 'Если совсем коротко' })
+    expect(intro.find((b) => b.type === 'ol')?.items).toHaveLength(4)
+    expect(h2.at(-1).text).toBe('Переезд со старого адреса')
     expect(blocks).toContainEqual({ type: 'h', level: 3, text: 'Сканер названий тренажеров' })
   })
 })
