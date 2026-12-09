@@ -7,7 +7,7 @@ import UpdatePrompt from './components/app/UpdatePrompt.jsx'
 import { storageGet } from './lib/safeStorage.js'
 import { readStoredUserId } from './lib/sessionProfile.js'
 import { onAppReady } from './lib/splash.js'
-import { runLaunchUpdate } from './lib/launchUpdate.js'
+import { runLaunchUpdate, TRIED_KEY } from './lib/launchUpdate.js'
 import { startSplash } from './lib/splashBoot.js'
 import { startPushListener } from './lib/pushIntent.js'
 import { resetFromUrl } from './lib/recovery.js'
@@ -48,6 +48,7 @@ const splash = document.getElementById('splash')
 startSplash({
   splash,
   reduce: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  installedVersion: [__APP_VERSION__, releaseKey({ version: __APP_VERSION__ })].includes(storageGet('sessionStorage', TRIED_KEY)),
   onReady: onAppReady,
   runUpdate: (ui) => recoveringPin ? 'skip' : runLaunchUpdate({
     versionUrl: `${import.meta.env.BASE_URL}version.json`,

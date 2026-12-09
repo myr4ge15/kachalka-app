@@ -27,6 +27,7 @@ export function startSplash({
   splash,
   doc = splash?.ownerDocument,
   reduce = false,
+  installedVersion = false,
   onReady,
   runUpdate,
   now = () => performance.now(),
@@ -47,7 +48,10 @@ export function startSplash({
   const maybeHide = () => { if (appReady && updateDone) setTimer(hide, splashDelay(now(), reduce || resumed)) }
   onReady(() => { appReady = true; maybeHide() })
   let check
-  try { check = Promise.resolve(runUpdate(splashUpdateUi(doc, splash, { reduce }))) } catch { check = Promise.resolve('skip') }
+  const ui = splashUpdateUi(doc, splash, { reduce, setTimer })
+  try {
+    check = Promise.resolve(resumed && installedVersion ? ui.complete?.() : runUpdate(ui))
+  } catch { check = Promise.resolve('skip') }
   check
     .catch(() => 'skip')
     .then((result) => {
@@ -80,12 +84,9 @@ export function barStep(shown, target, dtMs, pace = 0) {
   return Math.min(target, shown + speed * dt)
 }
 
-// Полоска дошла до 100% — постоять перед перезагрузкой (26.10.2026): раньше страница уходила, пока полоска
-// еще догоняла, и «100%» никто не видел. installing() возвращает обещание «дошла и постояла».
-// 28.10.2026 (видео владельца, beta.101): последнее событие загрузки — 96%, а installing() сразу писал
-// «Устанавливаем…» — подпись «Загружено 100%» не появлялась никогда. Теперь: полоска добегает с «Загружено 100%»,
-// стоит BAR_HOLD_MS, потом «Устанавливаем…» еще INSTALL_HOLD_MS — и перезагрузка.
-export const BAR_HOLD_MS = 500
+// Длительность прорисовки галочки и время, чтобы прочесть «Готово».
+export const CHECK_MS = 500
+const READY_HOLD_MS = 800
 export const INSTALL_HOLD_MS = 500
 
 // Штангу опускаем из той точки, где застал конец установки, а не обрываем жим: иначе после перезагрузки знак
@@ -122,7 +123,8 @@ export function splashUpdateUi(doc, root, {
   const bar = doc?.getElementById('splash-upd-bar')
   const fill = doc?.getElementById('splash-upd-fill')
   const cap = doc?.getElementById('splash-upd-cap')
-  if (!box || !title || !bar || !fill || !cap) return {}
+  const value = doc?.getElementById('splash-upd-value')
+  if (!box || !title || !bar || !fill || !cap || !value) return {}
   const frame = raf ?? doc.defaultView?.requestAnimationFrame?.bind(doc.defaultView)
   let shown = 0
   let target = 0
@@ -132,15 +134,14 @@ export function splashUpdateUi(doc, root, {
   let first = null
   let onFull = null // ждет installing(): полоска на 100%
   const paint = () => {
-    fill.style.width = `${Math.round(shown * 10) / 10}%`
+    fill.style.strokeDashoffset = String(100 - shown)
+    value.textContent = Math.floor(shown) + '%'
     if (onFull && shown >= 100) {
       const done = onFull
       onFull = null
-      setTimer(() => {
-        cap.textContent = 'Устанавливаем…'
-        settlePress(root)
-        setTimer(done, INSTALL_HOLD_MS)
-      }, BAR_HOLD_MS)
+      cap.textContent = 'Устанавливаем…'
+      settlePress(root)
+      setTimer(done, INSTALL_HOLD_MS)
     }
   }
   const tick = (t) => {
@@ -149,20 +150,6 @@ export function splashUpdateUi(doc, root, {
     paint()
     if (shown < target) frame(tick)
     else { ticking = false; last = 0 }
-  }
-  // Подпись «Загружено N%»: ширину держит невидимая копия финальной строки (см. progress).
-  const loaded = (pct) => {
-    const ghost = doc.createElement('span')
-    ghost.className = 'splash-upd-ghost'
-    ghost.setAttribute('aria-hidden', 'true')
-    ghost.textContent = 'Загружено 100%'
-    const live = doc.createElement('span')
-    live.className = 'splash-upd-live'
-    live.textContent = `Загружено ${pct}%`
-    const capBox = doc.createElement('span')
-    capBox.className = 'splash-upd-capbox'
-    capBox.append(ghost, live)
-    cap.replaceChildren(capBox)
   }
   const moveTo = (pct) => {
     target = Math.max(target, pct)
@@ -175,11 +162,8 @@ export function splashUpdateUi(doc, root, {
       // Штанга прыгает, пока качаем (v1.4.3, index.css .splash--updating) — но только после сборки.
       root.style.setProperty('--splash-loop-delay', `${splashDelay(now(), reduce)}ms`)
       root.classList.add('splash--updating')
-      const versionLabel = doc.createElement('span')
-      versionLabel.className = 'version-number'
-      versionLabel.textContent = `v${version}`
-      title.replaceChildren('Обновляем до ', versionLabel)
-      cap.textContent = 'Загружаем…'
+      bar.setAttribute('aria-label', `Загрузка обновления v${version}`)
+      cap.textContent = 'Загружаем обновление'
       bar.classList.add('splash-upd-bar--busy')
       box.hidden = false
     },
@@ -193,17 +177,11 @@ export function splashUpdateUi(doc, root, {
         paint()
       } else if (t - first.t >= 500 && p.pct > first.pct) pace = ((p.pct - first.pct) / (t - first.t)) * 1000
       moveTo(p.pct)
-      bar.setAttribute('aria-valuenow', String(p.pct))
-      // Подпись — проценты (26.10.2026): «30 из 32» — число файлов, человеку оно ничего не говорит.
-      // По центру не дергается при «3%» → «13%» (20.10.2026) и не стоит с дырой (fb_afd6d919: рамка в ch
-      // была шире цифры): ширину держит невидимая копия финальной строки «Загружено 100%», живая — от ее
-      // левого края.
-      loaded(p.pct)
+      bar.setAttribute('aria-valuenow', String(target))
     },
     installing() {
       bar.classList.remove('splash-upd-bar--busy')
       bar.setAttribute('aria-valuenow', '100')
-      loaded(100) // «Устанавливаем…» — когда полоска дошла и постояла (paint)
       // Хвост — без темпа загрузки: при медленной сети последние проценты шли бы секундами.
       pace = 0
       return new Promise((resolve) => {
@@ -211,8 +189,32 @@ export function splashUpdateUi(doc, root, {
         moveTo(100)
       })
     },
+    async complete() {
+      root.removeAttribute('aria-hidden')
+      box.hidden = false
+      bar.setAttribute('aria-valuenow', '100')
+      shown = 100
+      paint()
+      cap.textContent = 'Устанавливаем…'
+      const ring = bar.querySelector('.splash-upd-ring')
+      const check = bar.querySelector('.splash-upd-check')
+      const fade = { opacity: [1, 0] }
+      if (check.animate) {
+        ring.animate(fade, { duration: CHECK_MS, fill: 'forwards' })
+        value.animate(fade, { duration: CHECK_MS * .26, fill: 'forwards' })
+        const drawing = check.animate([{ strokeDashoffset: '100', opacity: 0 }, { strokeDashoffset: '0', opacity: 1 }],
+          { duration: CHECK_MS * .82, delay: CHECK_MS * .18, easing: 'ease-in-out', fill: 'both' })
+        await drawing.finished
+      } else {
+        ring.style.opacity = value.style.opacity = '0'
+        check.style.strokeDashoffset = '0'
+      }
+      cap.textContent = 'Готово'
+      await new Promise((resolve) => setTimer(resolve, READY_HOLD_MS))
+    },
     fallback() {
       box.classList.add('splash-upd--note')
+      title.hidden = false
       title.textContent = 'Связь слабая'
       cap.textContent = 'Открываем текущую версию — обновление докачается само.'
     },

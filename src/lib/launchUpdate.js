@@ -193,14 +193,14 @@ export async function runLaunchUpdate({
     return 'fallback'
   }
 
-  // installing() сплэша обещает «полоска на 100% и постояла» (splashBoot.js BAR_HOLD_MS) — перезагружаем
-  // после него, иначе приложение открывалось с недобежавшей полоской (26.10.2026).
+  // Дожидаемся 100% и заканчиваем жим перед сменой контроллера.
   let barDone
   try { barDone = Promise.resolve(ui.installing?.()).catch(() => {}) } catch { barDone = Promise.resolve() }
   try { storage?.setItem(TRIED_KEY, server.key) } catch { /* приватный режим */ }
   // Активируем только после полоски и «Устанавливаем…»: смена контроллера сразу перезагружает страницу, если
   // приложение уже поднялось за сплэшем (UpdatePrompt, fb_96e976ff), и подпись не успевала показаться.
   await Promise.race([barDone, sleep(BAR_DONE_MAX_MS)])
+  try { storage?.setItem(SPLASH_RESUME_KEY, '1') } catch { /* приватный режим */ }
   await new Promise((resolve) => {
     let done = false
     const finish = () => { if (!done) { done = true; resolve() } }
@@ -208,7 +208,6 @@ export async function runLaunchUpdate({
     try { worker.postMessage({ type: 'SKIP_WAITING' }) } catch { finish() }
     sleep(APPLY_TIMEOUT_MS).then(finish)
   })
-  try { storage?.setItem(SPLASH_RESUME_KEY, '1') } catch { /* приватный режим */ }
   reload()
   return 'applied'
 }

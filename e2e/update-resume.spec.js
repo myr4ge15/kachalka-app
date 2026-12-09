@@ -93,3 +93,21 @@ test('посреди записи тренировки возврат не пе�
   // Флаг сессии не тратится: после записи тренировки возврат еще может обновить.
   expect(await page.evaluate(() => sessionStorage.getItem('gym_app_update_resume'))).toBeNull()
 })
+
+test('после загрузки целевой версии кольцо гаснет и появляется готовая галочка', async ({ page }) => {
+  await page.goto('./')
+  const version = await currentVersion(page)
+  await page.evaluate((target) => {
+    sessionStorage.setItem('gym_app_splash_resume', '1')
+    sessionStorage.setItem('gym_app_update_tried', target)
+  }, version)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const status = page.locator('#splash-upd-cap')
+  await expect(status).toHaveText('Готово')
+  const check = page.locator('.splash-upd-check')
+  await expect(check).toHaveCSS('stroke-dashoffset', '0px')
+  await expect(page.locator('.splash-upd-ring')).toHaveCSS('opacity', '0')
+  await expect(page.locator('.splash-title')).toHaveText('kachalka-app')
+  await page.screenshot({ path: 'desk-previews/update-ready.png' })
+  await expect(page.locator('#splash')).toHaveCount(0)
+})

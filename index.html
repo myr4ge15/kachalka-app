@@ -68,12 +68,19 @@
       </div>
       <p class="splash-title">kachalka-app</p>
       <!-- Обновление при запуске (v6.13.0, lib/launchUpdate.js): показывает main.jsx. -->
-      <div class="splash-upd" id="splash-upd" role="status" hidden>
-        <p class="splash-upd-title" id="splash-upd-title"></p>
+      <div class="splash-upd" id="splash-upd" hidden>
+        <p class="splash-upd-title" id="splash-upd-title" hidden></p>
         <div class="splash-upd-bar" id="splash-upd-bar" role="progressbar" aria-label="Загрузка обновления" aria-valuemin="0" aria-valuemax="100">
-          <div class="splash-upd-fill" id="splash-upd-fill"></div>
+          <svg viewBox="0 0 144 144" aria-hidden="true" focusable="false">
+            <g class="splash-upd-ring">
+              <circle class="splash-upd-track" cx="72" cy="72" r="54" />
+              <circle id="splash-upd-fill" cx="72" cy="72" r="54" pathLength="100" transform="rotate(-90 72 72)" />
+            </g>
+            <path class="splash-upd-check" d="M38 74l24 24 45-51" pathLength="100" />
+          </svg>
+          <span id="splash-upd-value" aria-hidden="true"></span>
         </div>
-        <p class="splash-upd-cap" id="splash-upd-cap"></p>
+        <p class="splash-upd-cap" id="splash-upd-cap" role="status"></p>
       </div>
     </div>
     <div id="root"></div>

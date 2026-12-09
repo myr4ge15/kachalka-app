@@ -3,20 +3,12 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { barStep, splashUpdateUi, startSplash, BAR_MIN_SPEED, BAR_PACE_SHARE, BAR_LAG_OK, BAR_HOLD_MS, INSTALL_HOLD_MS, SPLASH_HARD_MS } from './splashBoot.js'
+import { barStep, splashUpdateUi, startSplash, BAR_MIN_SPEED, BAR_PACE_SHARE, BAR_LAG_OK, CHECK_MS, INSTALL_HOLD_MS, SPLASH_HARD_MS } from './splashBoot.js'
 import { SPLASH_FADE_MS, SPLASH_MAX_MS } from './splash.js'
 
 // Та же разметка, что в index.html.
-const MARKUP = `
-  <div id="splash" aria-hidden="true">
-    <div class="splash-upd" id="splash-upd" role="status" hidden>
-      <p class="splash-upd-title" id="splash-upd-title"></p>
-      <div class="splash-upd-bar" id="splash-upd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
-        <div class="splash-upd-fill" id="splash-upd-fill"></div>
-      </div>
-      <p class="splash-upd-cap" id="splash-upd-cap"></p>
-    </div>
-  </div>`
+const index = new DOMParser().parseFromString(readFileSync(resolve(process.cwd(), 'index.html'), 'utf8'), 'text/html')
+const MARKUP = index.getElementById('splash').outerHTML
 
 const $ = (id) => document.getElementById(id)
 
@@ -35,14 +27,13 @@ const flush = () => new Promise((r) => setTimeout(r, 0))
 beforeEach(() => { document.body.innerHTML = MARKUP })
 
 describe('splashUpdateUi', () => {
-  it('start — «Обновляем до v…», статус слышит скринридер, полоса бежит', () => {
+  it('неизвестный объём загрузки: кольцо без процентов, версия в доступном имени', () => {
     const ui = splashUpdateUi(document, $('splash'))
     ui.start('1.2.0')
     expect($('splash-upd').hidden).toBe(false)
     expect($('splash').hasAttribute('aria-hidden')).toBe(false)
-    expect($('splash-upd-title').textContent).toBe('Обновляем до v1.2.0')
-    expect($('splash-upd-title').querySelector('.version-number').textContent).toBe('v1.2.0')
-    expect($('splash-upd-cap').textContent).toBe('Загружаем…')
+    expect($('splash-upd-bar').getAttribute('aria-label')).toContain('v1.2.0')
+    expect($('splash-upd-cap').textContent).toBe('Загружаем обновление')
     expect($('splash-upd-bar').classList.contains('splash-upd-bar--busy')).toBe(true)
   })
 
@@ -56,20 +47,16 @@ describe('splashUpdateUi', () => {
     expect($('splash').style.getPropertyValue('--splash-loop-delay')).toBe('0ms')
   })
 
-  it('progress — проценты и «Загружено N%», пустой прогресс ничего не меняет', () => {
+  it('progress — процент в центре кольца, пустой прогресс ничего не меняет', () => {
     const ui = splashUpdateUi(document, $('splash'), { reduce: true })
     ui.start('1.2.0')
     ui.progress(null)
-    expect($('splash-upd-cap').textContent).toBe('Загружаем…')
+    expect($('splash-upd-cap').textContent).toBe('Загружаем обновление')
     ui.progress({ done: 3, total: 10, pct: 30 })
     expect($('splash-upd-bar').classList.contains('splash-upd-bar--busy')).toBe(false)
-    expect($('splash-upd-fill').style.width).toBe('30%')
+    expect($('splash-upd-fill').style.strokeDashoffset).toBe('70')
     expect($('splash-upd-bar').getAttribute('aria-valuenow')).toBe('30')
-    expect($('splash-upd-cap').querySelector('.splash-upd-live').textContent).toBe('Загружено 30%')
-    // ширину держит невидимая финальная строка: подпись не дергается и без дыры у цифры (fb_afd6d919)
-    const ghost = $('splash-upd-cap').querySelector('.splash-upd-ghost')
-    expect(ghost.textContent).toBe('Загружено 100%')
-    expect(ghost.getAttribute('aria-hidden')).toBe('true')
+    expect($('splash-upd-value').textContent).toBe('30%')
   })
 
   it('полоска догоняет загрузку по кадрам, не обгоняет и не откатывается (fb_afd6d919)', () => {
@@ -77,7 +64,7 @@ describe('splashUpdateUi', () => {
     let t = 0
     const raf = (fn) => frames.push(fn)
     const run = (n) => { for (let i = 0; i < n && frames.length; i++) frames.shift()((t += 16)) }
-    const w = () => parseFloat($('splash-upd-fill').style.width)
+    const w = () => (100 - Number($('splash-upd-fill').style.strokeDashoffset))
     const ui = splashUpdateUi(document, $('splash'), { raf })
     ui.start('1.2.0')
     ui.progress({ done: 4, total: 10, pct: 40 })
@@ -113,19 +100,12 @@ describe('splashUpdateUi', () => {
     let done = false
     ui.installing().then(() => { done = true })
     run(1)
-    expect(parseFloat($('splash-upd-fill').style.width)).toBeLessThan(100)
+    expect((100 - Number($('splash-upd-fill').style.strokeDashoffset))).toBeLessThan(100)
     expect(tm.list).toHaveLength(0) // не дошла — паузу не ставим
-    const live = () => $('splash-upd-cap').querySelector('.splash-upd-live')?.textContent
-    expect(live()).toBe('Загружено 100%') // видео 28.10: с 96% сразу «Устанавливаем…», 100% не было
-    run(60) // ~1 с: хвост 60 → 100% — меньше секунды
-    expect($('splash-upd-fill').style.width).toBe('100%')
-    expect(tm.list.map((x) => x.ms)).toEqual([BAR_HOLD_MS])
-    expect(live()).toBe('Загружено 100%')
-    tm.run(BAR_HOLD_MS)
+    expect($('splash-upd-value').textContent).not.toBe('100%')
+    run(60)
+    expect($('splash-upd-value').textContent).toBe('100%')
     expect($('splash-upd-cap').textContent).toBe('Устанавливаем…')
-    await flush()
-    expect(done).toBe(false)
-    expect(tm.list.map((x) => x.ms)).toEqual([INSTALL_HOLD_MS])
     tm.run(INSTALL_HOLD_MS)
     await flush()
     expect(done).toBe(true)
@@ -152,7 +132,7 @@ describe('splashUpdateUi', () => {
     let t = 0
     let clock = 0
     const run = (n) => { for (let i = 0; i < n && frames.length; i++) frames.shift()((t += 16)) }
-    const w = () => parseFloat($('splash-upd-fill').style.width)
+    const w = () => (100 - Number($('splash-upd-fill').style.strokeDashoffset))
     const ui = splashUpdateUi(document, $('splash'), { raf, now: () => clock })
     ui.start('1.2.0')
     ui.progress({ done: 1, total: 10, pct: 10 })
@@ -165,19 +145,40 @@ describe('splashUpdateUi', () => {
     expect(w() - from).toBeLessThan(6) // не догнала 20 % рывком — идет темпом загрузки
   })
 
-  it('installing — «Загружено 100%», потом «Устанавливаем…»; fallback — «Связь слабая»', () => {
+  it('installing — «100%» и «Устанавливаем…»; fallback — «Связь слабая»', () => {
     const tm = timers()
     const ui = splashUpdateUi(document, $('splash'), { reduce: true, setTimer: tm.setTimer })
     ui.start('1.2.0')
     ui.installing()
-    expect($('splash-upd-fill').style.width).toBe('100%')
-    expect($('splash-upd-cap').querySelector('.splash-upd-live').textContent).toBe('Загружено 100%')
-    tm.run(BAR_HOLD_MS)
+    expect($('splash-upd-value').textContent).toBe('100%')
     expect($('splash-upd-cap').textContent).toBe('Устанавливаем…')
     ui.fallback()
     expect($('splash-upd').classList.contains('splash-upd--note')).toBe(true)
     expect($('splash-upd-title').textContent).toBe('Связь слабая')
     expect($('splash-upd-cap').textContent).toMatch(/Открываем текущую версию/)
+  })
+
+  it('кольцо гаснет за 500 мс, «Готово» появляется после последнего штриха', async () => {
+    const tm = timers()
+    const box = $('splash-upd')
+    const ring = box.querySelector('.splash-upd-ring')
+    const check = box.querySelector('.splash-upd-check')
+    let drawn
+    const finished = new Promise((resolve) => { drawn = resolve })
+    const timing = []
+    for (const el of [ring, $('splash-upd-value'), check]) {
+      el.animate = (_frames, options) => { timing.push(options); return { finished } }
+    }
+    const done = splashUpdateUi(document, $('splash'), { setTimer: tm.setTimer }).complete()
+    expect(box.hidden).toBe(false)
+    expect(timing[0].duration).toBe(500)
+    expect(timing[2].delay + timing[2].duration).toBe(CHECK_MS)
+    expect($('splash-upd-cap').textContent).toBe('Устанавливаем…')
+    drawn()
+    await flush()
+    expect($('splash-upd-cap').textContent).toBe('Готово')
+    tm.runAll()
+    await done
   })
 
   it('старый index.html без блока — пустой ui, ничего не падает', () => {
@@ -282,21 +283,28 @@ describe('сплэш после обновления', () => {
     expect(sessionStorage.getItem('gym_app_splash_resume')).toBeNull()
   })
 
+  it.each([true, false])('успех при перезапуске только для установленной сборки: %s', (installedVersion) => {
+    document.documentElement.classList.add('splash-resume')
+    let checked = false
+    startSplash({ splash: $('splash'), installedVersion, onReady() {}, setTimer() {},
+      runUpdate() { checked = true; return 'retried' },
+    })
+    expect(checked).toBe(!installedVersion)
+    expect($('splash-upd-cap').textContent).toBe(installedVersion ? 'Готово' : '')
+  })
+
   it('обычный запуск: сборка на месте', () => {
     new Function(boot)()
     expect(document.documentElement.classList.contains('splash-resume')).toBe(false)
   })
 
   it('«Устанавливаем…»: штанга опускается из текущей точки, тень уходит', () => {
-    document.body.innerHTML = `<div id="splash" class="splash"><div class="splash-shadow"></div><svg class="splash-logo"></svg>
-      <div id="splash-upd" hidden><p id="splash-upd-title"></p><div id="splash-upd-bar"><div id="splash-upd-fill"></div></div><p id="splash-upd-cap"></p></div></div>`
     const list = []
     const root = document.getElementById('splash')
     const ui = splashUpdateUi(document, root, { reduce: true, setTimer: (fn, ms) => list.push({ fn, ms }) })
     ui.start('1.0.0')
-    ui.installing()
     expect(root.classList.contains('splash--updating')).toBe(true)
-    list.shift().fn()
+    ui.installing()
     expect(root.classList.contains('splash--updating')).toBe(false)
     const logo = root.querySelector('.splash-logo')
     expect(logo.style.transform).toBe('none')

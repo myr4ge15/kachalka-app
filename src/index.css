@@ -4064,42 +4064,30 @@ label.act.busy { opacity: .55; pointer-events: none; }
 /* Обновление при запуске (v6.13.0): «Обновляем до v…» + прогресс под знаком.
    Абсолютно — чтобы знак не прыгал, когда блок появляется. */
 .splash-upd {
-  position: absolute; left: 0; right: 0; top: calc(50% + 120px); margin: 0 auto;
+  position: absolute; left: 0; right: 0; top: calc(50% + 118px); margin: 0 auto;
   width: min(262px, calc(100% - 32px));
-  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
   animation: splash-rise 400ms var(--ease-out) both;
 }
 .splash-upd[hidden] { display: none; }
 .splash-upd-title { margin: 0; font-size: 16px; font-weight: 700; }
 .splash-upd-bar {
-  position: relative; width: 100%; height: 8px; border-radius: var(--r-pill); overflow: hidden;
-  background: var(--surface-2);
+  position: relative; display: grid; place-items: center; width: 60px; height: 60px;
+  color: var(--acc); font: 600 15px/1 Onest, sans-serif;
 }
-.splash-upd-fill {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: var(--r-pill);
-  background: var(--acc); /* ширину ведет splashBoot.js по кадрам — без transition, иначе двойное сглаживание */
-}
-/* Сколько всего — неизвестно (манифест не разобран): «бегущая» полоска.
-   ОТДЕЛЬНЫЙ слой (::before), а не сама заливка (v7.2.2): раньше бегала заливка, и при
-   первом проценте она сжималась с 35% до 0–5% там, где ее застал сдвиг анимации, —
-   на iPhone это мелькало голубой точкой в случайном месте полоски. Теперь у заливки
-   только ширина, у бегунка — только transform, переключать нечего. */
-.splash-upd-bar--busy::before {
-  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 35%; border-radius: var(--r-pill);
-  background: var(--acc); animation: splash-upd-run 1.3s var(--ease-in-out) infinite;
-}
-/* Цифры пропорциональные: моноширинные (tabular-nums) в Onest дают «1 6» с дырой.
-   Строка по центру (v6.13.4; в 6.13.2–6.13.3 счетчик и процент были разнесены по краям). */
-.splash-upd-cap { margin: 0; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: lining-nums proportional-nums; line-height: 1.4; }
-.splash-upd-capbox { display: inline-grid; justify-items: start; }
-.splash-upd-ghost, .splash-upd-live { grid-area: 1 / 1; white-space: nowrap; }
-.splash-upd-ghost { visibility: hidden; }
+.splash-upd-bar svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.splash-upd-track { opacity: .16; }
+#splash-upd-fill, .splash-upd-check { stroke-dasharray: 100; stroke-dashoffset: 100; }
+#splash-upd-value { color: var(--text); }
+.splash-upd-bar--busy svg { animation: splash-ring-spin 1.3s linear infinite; }
+.splash-upd-bar--busy #splash-upd-fill { stroke-dashoffset: 76; }
+@keyframes splash-ring-spin { to { transform: rotate(360deg); } }
+.splash-upd-cap { margin: 0; font: 600 var(--fs-small)/1.4 Onest, sans-serif; color: var(--muted); }
 .splash-upd--note .splash-upd-bar { display: none; }
 .splash-upd--note .splash-upd-cap { font-size: var(--fs-meta); }
-@keyframes splash-upd-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.splash-resume .splash-upd { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .splash-upd { animation: none; }
-  .splash-upd-bar--busy::before { animation: none; width: 100%; opacity: .5; }
+  .splash-upd, .splash-upd-bar--busy svg { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .splash, .splash--out .splash-logo { transition: none; }
