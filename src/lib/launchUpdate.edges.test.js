@@ -249,15 +249,24 @@ describe('runLaunchUpdate: порядок применения', () => {
 })
 
 describe('runLaunchUpdate: прогресс', () => {
-  it('после повторного открытия учитывает файлы этой сборки, оставшиеся в кэше', async () => {
-    const h = harness({
-      ...installing(),
-      swText: manifest(5),
-      onTick: (t, x) => { if (t >= 500) x.reg.waiting = waitingWorker() },
-    })
-    for (const i of [0, 1, 2]) h.cached.add(fileKey(i))
-    expect(await h.run()).toBe('applied')
-    expect(h.ui.progress.mock.calls[0][0]).toEqual({ done: 3, total: 5, pct: 60 })
+  it('исключает прежние файлы, а после перезапуска продолжает с 60%', async () => {
+    const progressStorage = makeStorage()
+    const initial = harness(installing({ swText: manifest(50), onTick(t, x) {
+      if (t === POLL_MS) for (const i of [45, 46, 47]) x.cached.add(fileKey(i))
+    } }))
+    for (let i = 0; i < 45; i++) initial.cached.add(fileKey(i))
+    await initial.run({ progressStorage, waitMs: 500, maxWaitMs: 500 })
+    expect(initial.ui.progress.mock.calls.map(([p]) => p.pct)).toEqual([0, 60])
+
+    const resumed = harness(installing({ swText: manifest(50) }))
+    for (const key of initial.cached) resumed.cached.add(key)
+    await resumed.run({ progressStorage, waitMs: 250, maxWaitMs: 250 })
+    expect(resumed.ui.progress.mock.calls[0][0]).toEqual({ done: 3, total: 5, pct: 60 })
+
+    const next = harness(installing({ version: '2.0.1', swText: manifest(51) }))
+    for (let i = 0; i < 50; i++) next.cached.add(fileKey(i))
+    await next.run({ progressStorage, waitMs: 250, maxWaitMs: 250 })
+    expect(next.ui.progress.mock.calls[0][0]).toEqual({ done: 0, total: 1, pct: 0 })
   })
 
   it('манифест запрашивается один раз, а не на каждом шаге', async () => {

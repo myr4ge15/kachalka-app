@@ -94,6 +94,25 @@ async function precacheKeys(cachesApi) {
   }
 }
 
+// Один план загрузки на регистрацию. Храним ключи файлов вместе с ревизиями,
+// а число готовых файлов при каждом открытии заново проверяем по кэшу.
+function updateFiles(manifest, before, release, scriptUrl, progressStorage) {
+  const key = 'gym_app_update_files:' + scriptUrl
+  let missing = manifest.filter((file) => !before.has(file))
+  if (!manifest.length) return missing
+  try {
+    const store = progressStorage ?? globalThis.localStorage
+    let saved
+    try { saved = JSON.parse(store?.getItem(key) ?? 'null') } catch { /* поврежденная запись */ }
+    if (saved?.release === release && Array.isArray(saved.files)) {
+      const previous = new Set(saved.files)
+      missing = manifest.filter((file) => previous.has(file) || !before.has(file))
+    }
+    store?.setItem(key, JSON.stringify({ release, files: missing }))
+  } catch { /* хранилище недоступно — считаем в пределах этого запуска */ }
+  return missing
+}
+
 // ui: { start(version), progress(p|null), installing(), fallback() } — все необязательны.
 // Возвращает 'skip' | 'none' | 'retried' | 'fallback' | 'applied'. После 'applied'
 // страница перезагружается.
@@ -102,6 +121,7 @@ export async function runLaunchUpdate({
   online = typeof navigator !== 'undefined' ? navigator.onLine : false,
   fetchFn = typeof fetch !== 'undefined' ? fetch : null,
   cachesApi = typeof caches !== 'undefined' ? caches : null,
+  progressStorage,
   storage = typeof sessionStorage !== 'undefined' ? sessionStorage : null,
   versionUrl,
   currentVersion,
@@ -141,8 +161,9 @@ export async function runLaunchUpdate({
 
   let worker = reg.waiting
   if (!worker) {
+    const before = await precacheKeys(cachesApi)
     reg.update().catch(() => {})
-    let needed = null // весь манифест: знаменатель остается тем же при повторном запуске
+    let needed = null
     while (keepWaiting()) {
       if (reg.waiting) { worker = reg.waiting; break }
       const inst = reg.installing
@@ -153,7 +174,8 @@ export async function runLaunchUpdate({
             const res = await fetchFn(inst.scriptURL, { cache: 'no-store' })
             return res.ok ? res.text() : ''
           })(), Math.max(deadline - now(), STALL_MS))
-          needed = parsePrecacheManifest(text).map((e) => precacheKey(e, inst.scriptURL))
+          const manifest = parsePrecacheManifest(text).map((e) => precacheKey(e, inst.scriptURL))
+          needed = updateFiles(manifest, before, server.key, inst.scriptURL, progressStorage)
         } catch { needed = [] }
       }
       if (needed?.length) {
