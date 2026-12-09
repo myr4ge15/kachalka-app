@@ -16,17 +16,22 @@ export function useAvatarUrl(url) {
     try { address = new URL(url) } catch { return }
     const path = avatarPath.exec(address.pathname)?.[1]
     if (!path) return
+    const owner = path.split('/')[0]
+    let loadedToken
     let controller
     let blobUrl
     function clear() {
       controller?.abort()
       if (blobUrl) URL.revokeObjectURL(blobUrl)
       blobUrl = null
+      loadedToken = null
     }
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const viewer = sessionAppUserId(session)
+      // A repeated sign-in event also fires when the app regains focus.
+      if (db === database && owner === viewer && blobUrl && loadedToken === session?.access_token) return
       clear()
       setLoaded(null)
-      const viewer = sessionAppUserId(session)
       if (!viewer || !session.access_token || db !== database || database.name !== 'gym_app_' + viewer) return
       controller = new AbortController()
       const { signal } = controller
@@ -35,11 +40,12 @@ export function useAvatarUrl(url) {
         if (signal.aborted) return
         try {
           const { data: file } = await supabase.functions.invoke('avatar-read', {
-            body: { owner_id: path.split('/')[0] }, signal,
+            body: { owner_id: owner }, signal,
             headers: { Authorization: 'Bearer ' + session.access_token },
           })
           if (!file || signal.aborted || db !== database) return
           blobUrl = URL.createObjectURL(file.slice(0, file.size, 'image/jpeg'))
+          loadedToken = session.access_token
           setLoaded({ url, database, blobUrl })
         } catch { /* The avatar falls back to the participant's initial. */ }
       }, 0)

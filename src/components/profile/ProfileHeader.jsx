@@ -5,7 +5,7 @@ import { setName, LoginError } from '../../lib/auth.js'
 import { cropToJpeg, toDecodableFile, uploadAvatarBlob } from '../../lib/avatar.js'
 import AvatarCropper from './AvatarCropper.jsx'
 import { showToast } from '../ui/Toast.jsx'
-import Avatar from '../ui/Avatar.jsx'
+import { AvatarPic } from '../ui/Avatar.jsx'
 import PencilIcon from '../ui/PencilIcon.jsx'
 import { useAliveRef } from '../../hooks/useAliveRef.js'
 import Icon from '../ui/Icon.jsx'
@@ -86,7 +86,7 @@ export default function ProfileHeader({ user, avatarUrl, onRenamed }) {
       {/* Кнопка, а не <label> со скрытым полем (UI-ревью 23.10): так ее видит скринридер и клавиатура. */}
       <button type="button" className={'avatar-edit' + (avBusy ? ' busy' : '')} aria-label="Сменить аватар"
         disabled={avBusy} onClick={() => avatarInput.current?.click()}>
-        <Avatar name={user.name} url={avatarUrl} className="avatar-lg" />
+        <AvatarPic name={user.name} url={avatarUrl} className="avatar-lg" />
         <span className="avatar-cam" aria-hidden="true">{avBusy ? '…' : <Icon name="camera" size={13} strokeWidth={2.2} />}</span>
       </button>
       <input ref={avatarInput} type="file" accept="image/*" onChange={onPickAvatar} disabled={avBusy} hidden />

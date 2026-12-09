@@ -17,7 +17,7 @@ export default function Avatar({ name, url, className = 'avatar', online = false
   )
 }
 
-function AvatarPic({ name, url, className }) {
+export function AvatarPic({ name, url, className }) {
   const initial = (name ?? '?').trim().charAt(0).toUpperCase() || '?'
   // Если картинка не загрузилась (офлайн и нет в кэше SW, битый URL) — вместо
   // «сломанной картинки» молча показываем инициал. Сбрасываем флаг при смене url.

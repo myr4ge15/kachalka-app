@@ -29,7 +29,8 @@ import ResetPinScreen from './screens/ResetPinScreen.jsx'
 import { captureSource, clearPending } from './lib/joinRequest.js'
 import Toast from './components/ui/Toast.jsx'
 import AddFab from './components/workout/AddFab.jsx'
-import Avatar from './components/ui/Avatar.jsx'
+import { AvatarPic } from './components/ui/Avatar.jsx'
+import { useAvatarUrl } from './hooks/useAvatarUrl.js'
 import ScreenSkeleton from './components/app/ScreenSkeleton.jsx'
 import ErrorBoundary from './components/app/ErrorBoundary.jsx'
 import { lazyScreen } from './components/app/lazyScreen.jsx'
@@ -218,6 +219,8 @@ export default function App() {
     [user?.id]
   )
 
+  const myAvatarUrl = useAvatarUrl(myCached?.id === user?.id ? myCached?.avatar_url : null)
+
   // Имя сменили извне (админка/другое устройство) — pull обновил кэш login_users
   // (getCachedUser), но локальная сессия (localStorage) держит старое имя, из-за
   // чего профиль и шапка отстают от лидерборда. Сверяем и подтягиваем из кэша.
@@ -371,7 +374,7 @@ export default function App() {
           onClick={() => goTab('profile')}
           aria-label="Открыть профиль"
         >
-          <Avatar name={user.name} url={myCached?.avatar_url} className="avatar-sm" />
+          <AvatarPic name={user.name} url={myAvatarUrl} className="avatar-sm" />
           <span className="topbar-name">{user.name}</span>
         </button>
         {IS_BETA && <span className="beta-badge">БЕТА</span>}
@@ -441,6 +444,7 @@ export default function App() {
               {route === 'profile' && (
                 <ProfileScreen
                   user={user}
+                  avatarUrl={myAvatarUrl}
                   onLogout={handleLogout}
                   onAccountDeleted={async () => { const id = user.id; await handleLogout(); await wipeLocalAccount(id) }}
                   onOpenProgress={openProgressFor}
@@ -591,7 +595,7 @@ export default function App() {
             onClick={() => goTab('profile')}
             aria-label="Открыть профиль"
           >
-            <Avatar name={user.name} url={myCached?.avatar_url} className="avatar-sm" />
+            <AvatarPic name={user.name} url={myAvatarUrl} className="avatar-sm" />
             <span className="side-profile-name">{user.name}</span>
           </button>
         </div>

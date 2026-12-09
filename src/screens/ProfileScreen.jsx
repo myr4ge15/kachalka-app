@@ -53,7 +53,7 @@ import { onResume } from '../lib/appEvents.js'
 // components/profile/* (v6.14.1); здесь — сводка, навигация и слой Настроек.
 //
 // Пропсы: user, onLogout, onOpenProgress(exerciseId), onOpenFeed().
-export default function ProfileScreen({ user, onLogout, onAccountDeleted, onOpenCircle, onOpenFriends, onOpenProgress, onOpenFeed, onRenamed, onOpenAdmin, onOpenMyExercises, onOpenAchievements, onOpenBody, onOpenAppearance, onOpenPushSettings, onOpenWhatsNew, onOpenFeedback, onMonthlyWorkouts, onMonthlyBusyChange, startInSettings = false, onStartInSettingsConsumed, contentRef, edgeSwipeOn = false, active = true }) {
+export default function ProfileScreen({ user, avatarUrl, onLogout, onAccountDeleted, onOpenCircle, onOpenFriends, onOpenProgress, onOpenFeed, onRenamed, onOpenAdmin, onOpenMyExercises, onOpenAchievements, onOpenBody, onOpenAppearance, onOpenPushSettings, onOpenWhatsNew, onOpenFeedback, onMonthlyWorkouts, onMonthlyBusyChange, startInSettings = false, onStartInSettingsConsumed, contentRef, edgeSwipeOn = false, active = true }) {
   const workouts = useLiveQuery(() => getWorkouts(user.id), [user.id])
   const [monthlyMonth, setMonthlyMonth] = useState(null)
   const lastMonthKey = monthKey(shiftMonth(monthOf(new Date()), -1))
@@ -232,7 +232,7 @@ export default function ProfileScreen({ user, onLogout, onAccountDeleted, onOpen
     <div ref={profileSurfaceRef} className={settingsOpen ? "nav-layer nav-underlay" : "nav-layer nav-current"} inert={settingsOpen} aria-hidden={settingsOpen ? true : undefined}>
     <div className="screen profile">
       {/* шапка профиля */}
-      <ProfileHeader user={user} avatarUrl={myCached?.avatar_url} onRenamed={onRenamed} />
+      <ProfileHeader user={user} avatarUrl={avatarUrl} onRenamed={onRenamed} />
 
       {loading && <CardsSkeleton cards={3} />}
 

@@ -14,6 +14,8 @@ export default function AvatarZoom({ name, url, className = 'avatar-lg', online 
   return (
     <>
       <button type="button" ref={triggerRef} className="avatar-zoom-btn" onClick={() => setOpen(true)}
+        onBlur={event => { delete event.currentTarget.dataset.pointerReturn }}
+        onKeyDown={event => { delete event.currentTarget.dataset.pointerReturn }}
         aria-label={`${label} — открыть крупно`}>
         <Avatar name={name} url={url} className={className} online={online} />
       </button>
@@ -42,7 +44,10 @@ function AvatarLightbox({ url, name, label, triggerRef, onClose }) {
     }
   }, [triggerRef])
   return createPortal(
-    <dialog className="avatar-lightbox" aria-label={label} ref={boxRef} onClick={onClose}
+    <dialog className="avatar-lightbox" aria-label={label} ref={boxRef} onClick={event => {
+      if (event.detail > 0 && triggerRef.current) triggerRef.current.dataset.pointerReturn = '1'
+      onClose()
+    }}
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <button type="button" className="avatar-lightbox-fig" aria-label="Закрыть фото">
         {imageUrl && <img className="avatar-lightbox-img" src={imageUrl} alt={label} draggable={false} />}

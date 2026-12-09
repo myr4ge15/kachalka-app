@@ -182,6 +182,37 @@ test('строки плана на телефоне оставляют мест�
   await page.screenshot({ path: 'work/fb_ae00bf41-picker.png' })
 })
 
+test('своё фото в профиле и возврат к фото участника после просмотра', async ({ page, context }) => {
+  await switchableOnline(context)
+  await page.setViewportSize({ width: 393, height: 793 })
+  const user = await seedAndLogin(page)
+  await page.evaluate(async id => {
+    const { loginDb, db } = await import('/kachalka-app/src/db/local.js')
+    const avatar_url = '/kachalka-app/icon-192.png'
+    await loginDb.users.update(id, { avatar_url })
+    await loginDb.users.put({ id: 'member', name: 'Маша', avatar_url })
+    await db.feed.put({
+      id: 'example', user_id: 'member', user_name: 'Маша', performed_at: new Date().toISOString(),
+      entries: [], reactions: [], comments: [],
+    })
+  }, user.id)
+  const profile = page.getByRole('button', { name: 'Открыть профиль', exact: true }).first()
+  await profile.click()
+  const own = page.getByRole('button', { name: 'Сменить аватар' }).locator('img')
+  await expect(own).toBeVisible()
+  await own.evaluate(img => img.decode())
+  await expect(own).toHaveAttribute('src', await profile.locator('img').getAttribute('src'))
+  await page.screenshot({ path: 'desk-previews/fb_ecce5c09.png' })
+  await openTab(page, 'Лента')
+  await page.getByRole('button', { name: 'Открыть профиль: Маша' }).click()
+  const zoom = page.getByRole('button', { name: /Аватар Маша — открыть крупно/ })
+  await zoom.click()
+  await page.getByRole('button', { name: 'Закрыть фото' }).click()
+  await expect(zoom).toBeFocused()
+  await expect(zoom).toHaveCSS('outline-style', 'none')
+  await page.screenshot({ path: 'desk-previews/fb_87f06078.png' })
+})
+
 test('крупное фото вмещается лёжа, закрывается тапом и не отдаёт фокус профилю', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 })
   await page.route(/supabase\.co/, (route) => route.abort())
@@ -204,12 +235,14 @@ test('крупное фото вмещается лёжа, закрываетс�
   expect(await photo.evaluate((dialog) => { document.querySelector('.avatar-zoom-btn').focus(); return dialog.contains(document.activeElement) })).toBe(true)
   await photo.locator('img').click()
   await expect(open).toBeFocused()
+  await expect(open).toHaveCSS('outline-style', 'none')
   await open.click()
   await page.keyboard.press('Tab')
   await expect(photo.getByRole('button', { name: 'Закрыть фото' })).toBeFocused()
   await expect(photo.locator('img')).toHaveCSS('outline-style', 'solid')
   await page.keyboard.press('Escape')
   await expect(photo).toHaveCount(0)
+  await expect(open).toHaveCSS('outline-style', 'solid')
 })
 
 test('блик на названии повторяется при долгом запуске и продолжается при обновлении', async ({ page }) => {
