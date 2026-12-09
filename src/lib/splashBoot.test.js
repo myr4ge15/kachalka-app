@@ -103,12 +103,37 @@ describe('splashUpdateUi', () => {
     expect((100 - Number($('splash-upd-fill').style.strokeDashoffset))).toBeLessThan(100)
     expect(tm.list).toHaveLength(0) // не дошла — паузу не ставим
     expect($('splash-upd-value').textContent).not.toBe('100%')
-    run(60)
+    run(130)
     expect($('splash-upd-value').textContent).toBe('100%')
     expect($('splash-upd-cap').textContent).toBe('Устанавливаем…')
     tm.run(INSTALL_HOLD_MS)
     await flush()
     expect(done).toBe(true)
+  })
+
+  it.each([['медленная', 10000], ['быстрая', 500]])('ровный финиш с 85%: %s загрузка', (_, elapsed) => {
+    const frames = []
+    let clock = 0
+    const ui = splashUpdateUi(document, $('splash'), { raf: fn => frames.push(fn), now: () => clock })
+    ui.progress({ pct: 80 })
+    clock = elapsed
+    ui.progress({ pct: 85 })
+    let t = 0
+    const advance = count => {
+      for (let i = 0; i < count && frames.length; i++) frames.shift()(t += 16)
+    }
+    advance(1000)
+    const shown = () => 100 - Number($('splash-upd-fill').style.strokeDashoffset)
+    expect(shown()).toBe(85)
+    ui.progress({ pct: 100 })
+    advance(25)
+    const first = shown() - 85
+    ui.installing()
+    advance(25)
+    expect(first).toBeLessThan(5)
+    expect(shown() - 85).toBeCloseTo(2 * first)
+    advance(80)
+    expect(shown()).toBe(100)
   })
 
   it('barStep: быстро при большом отставании, не медленнее минимума у цели, без обгона', () => {

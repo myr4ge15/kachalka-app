@@ -132,6 +132,7 @@ export function splashUpdateUi(doc, root, {
   let ticking = false
   let last = 0
   let pace = 0 // %/с — средний темп с первого файла (см. barStep)
+  let finishSpeed = 0
   let first = null
   let onFull = null // ждет installing(): полоска на 100%
   const paint = () => {
@@ -146,13 +147,21 @@ export function splashUpdateUi(doc, root, {
     }
   }
   const tick = (t) => {
-    shown = barStep(shown, target, last ? t - last : 16, pace)
+    const dt = last ? t - last : 16
+    shown = finishSpeed
+      ? Math.min(100, shown + finishSpeed * Math.min(dt, 100) / 1000)
+      : barStep(shown, target, dt, pace)
     last = t
     paint()
     if (shown < target) frame(tick)
     else { ticking = false; last = 0 }
   }
   const moveTo = (pct) => {
+    // На последнем участке держим ровный темп. Две секунды оставляют
+    // время на показ 100% до страховочного таймера смены версии.
+    if (pct === 100 && !finishSpeed) {
+      finishSpeed = Math.max((100 - shown) / 2, Math.min(pace * BAR_PACE_SHARE || 10, 15))
+    }
     target = Math.max(target, pct)
     if (reduce || !frame) { shown = target; paint(); return }
     if (!ticking) { ticking = true; frame(tick) }
@@ -177,15 +186,13 @@ export function splashUpdateUi(doc, root, {
         first = { t, pct: p.pct }
         shown = target = p.pct
         paint()
-      } else if (t - first.t >= 500 && p.pct > first.pct) pace = ((p.pct - first.pct) / (t - first.t)) * 1000
+      } else if (p.pct < 100 && t - first.t >= 500 && p.pct > first.pct) pace = ((p.pct - first.pct) / (t - first.t)) * 1000
       moveTo(p.pct)
       bar.setAttribute('aria-valuenow', String(target))
     },
     installing() {
       bar.classList.remove('splash-upd-bar--busy')
       bar.setAttribute('aria-valuenow', '100')
-      // Хвост — без темпа загрузки: при медленной сети последние проценты шли бы секундами.
-      pace = 0
       return new Promise((resolve) => {
         onFull = resolve
         moveTo(100)
