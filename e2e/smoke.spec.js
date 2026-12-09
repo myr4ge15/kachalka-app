@@ -145,6 +145,10 @@ test('вход → запись тренировки → она в истори�
 
   // --- перезагрузка: данные пережили рестарт (читаются из локальной Dexie) ---
   await page.reload()
+  await expect(tabbar(page)).toHaveCount(0)
+  expect(await page.evaluate(async () => (await import('/kachalka-app/src/db/local.js')).db)).toBeNull()
+  await page.getByRole('button', { name: user.name }).click()
+  await enterPin(page, user.pin)
   await openTab(page, 'Тренировки')
 
   const afterReload = historyCard(page)

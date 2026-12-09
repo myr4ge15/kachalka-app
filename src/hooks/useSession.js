@@ -21,7 +21,7 @@ import { storageGet, storageSet, storageRemove } from '../lib/safeStorage.js'
 // профиль лежал открыто и читался через devtools. Имя/роль восстанавливаем из
 // loginDb (ростер + офлайн-кэш PIN, см. handleLogin/restore). id переживает
 // перезапуск, как и сессия Supabase Auth (persistSession); PIN спрашивается
-// заново лишь когда refresh-токен умрет (~7 дней) или после logout.
+// заново, если восстановление сессии недоступно.
 export const SESSION_KEY = 'gym_app_user'
 
 function storeSession(id, emailLogin) {
@@ -34,8 +34,8 @@ export function useSession(onLoggedIn) {
 
   // Восстановление профиля после перезапуска. В localStorage лежит тонкая запись;
   // имя берем из ростера (loginDb.users, свежий после pull), роль — из офлайн-
-  // кэша PIN (в ростер роль не отдается). Работает офлайн (оба источника
-  // локальные). Персональную базу открываем ДО setUser, иначе экраны/синк
+  // кэша PIN (в ростер роль не отдается). Оба источника
+  // локальные. Персональную базу открываем ДО setUser, иначе экраны/синк
   // прочитают еще закрытый `db`. Старый «толстый» блок {id,name,role} читаем по
   // id и тут же перезаписываем тонким — стираем утекшие имя/роль.
   // Готовность для сплэша (markAppReady) — по итогу восстановления: без этого
@@ -45,16 +45,13 @@ export function useSession(onLoggedIn) {
     async function restore(stored, id, current) {
       const emailLogin = isStoredEmailLogin(stored)
       const active = () => mounted && current === revision.current && stored === storageGet('localStorage', SESSION_KEY)
-      if (emailLogin && navigator.onLine !== false) {
-        const { data, error } = await supabase.auth.getSession()
-        if (!active()) return
-        const owner = data?.session?.user?.app_metadata?.app_user_id
-        const identity = owner === id ? await serverIdentity() : null
-        if (!active()) return
-        if ((owner && owner !== id) || (!error && !owner) || (identity?.known && identity.id !== id)) {
-          storageRemove('localStorage', SESSION_KEY)
-          return
-        }
+      const online = navigator.onLine !== false
+      if (!online && !emailLogin) return
+      const { data, error } = await supabase.auth.getSession()
+      if (!active() || error || data?.session?.user?.app_metadata?.app_user_id !== id) return
+      if (online) {
+        const identity = await serverIdentity()
+        if (!active() || !identity.known || identity.id !== id) return
       }
       const [roster, cache] = await Promise.all([getCachedUser(id), getCachedProfile(id)])
       if (!active()) return

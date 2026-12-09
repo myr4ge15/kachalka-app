@@ -33,6 +33,7 @@ vi.mock('../lib/splash.js', () => ({ markAppReady: vi.fn(() => order.push('ready
 
 import { useSession, SESSION_KEY } from './useSession.js'
 import { reconcilePushOwner } from '../db/push.js'
+import { serverIdentity } from '../db/supabase.js'
 import { openUserDb } from '../db/local.js'
 
 // Записываем в order момент, когда хук отдал user (после рендера).
@@ -49,13 +50,50 @@ afterEach(() => vi.clearAllMocks())
 describe('useSession', () => {
   beforeEach(() => restoredAuth.mockResolvedValue({ data: { session: { user: { app_metadata: { app_user_id: 'u1' } } } } }))
 
+  it.each([
+    [false, 'u1', null],
+    [true, 'u2', null],
+    [true, null, null],
+    [true, 'u1', { known: false, id: null }],
+    [true, 'u1', { known: true, id: 'u2' }],
+  ])('PIN-профиль закрыт без подтверждения владельца (%s, %s, %j)', async (online, owner, identity) => {
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+    try {
+      restoredAuth.mockResolvedValue({ data: { session: { user: { app_metadata: { app_user_id: owner } } } } })
+      if (identity) vi.mocked(serverIdentity).mockResolvedValueOnce(identity)
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ id: 'u1' }))
+      const { result } = track()
+      await waitFor(() => expect(order).toContain('ready'))
+      expect(result.current.user).toBeNull()
+      expect(openUserDb).not.toHaveBeenCalled()
+    } finally { network.mockRestore() }
+  })
+
+  it('смена профиля во время подтверждения отменяет открытие прежней базы', async () => {
+    let confirm
+    vi.mocked(serverIdentity).mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve }))
+    const oldValue = JSON.stringify({ id: 'u1' })
+    const newValue = JSON.stringify({ id: 'u2' })
+    localStorage.setItem(SESSION_KEY, oldValue)
+    const { result } = track()
+    await waitFor(() => expect(confirm).toBeTypeOf('function'))
+    localStorage.setItem(SESSION_KEY, newValue)
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY, oldValue, newValue }))
+      confirm({ known: true, id: 'u1' })
+    })
+    expect(result.current.user).toBeNull()
+    expect(order).toContain('close')
+    expect(openUserDb).not.toHaveBeenCalled()
+  })
+
   it('после смены онлайн-учетки в другой вкладке не открывает чужую локальную базу', async () => {
     localStorage.setItem(SESSION_KEY, JSON.stringify({ id: 'old', emailLogin: true }))
     const { result } = track()
     await waitFor(() => expect(order).toContain('ready'))
     expect(result.current.user).toBeNull()
     expect(openUserDb).not.toHaveBeenCalled()
-    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+    expect(JSON.parse(localStorage.getItem(SESSION_KEY)).id).toBe('old')
   })
 
   it('выход в соседней вкладке закрывает журнал и базу в открытой вкладке', async () => {
@@ -68,13 +106,13 @@ describe('useSession', () => {
     expect(order).toContain('close')
   })
 
-  it('открытый почтовый журнал восстанавливается в офлайне без запроса в Auth', async () => {
+  it('открытый почтовый журнал восстанавливается в офлайне по своей сохраненной сессии', async () => {
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify({ id: 'u1', emailLogin: true }))
       const { result } = track()
       await waitFor(() => expect(result.current.user?.id).toBe('u1'))
-      expect(restoredAuth).not.toHaveBeenCalled()
+      expect(serverIdentity).not.toHaveBeenCalled()
     } finally { network.mockRestore() }
   })
   it('без сохраненной сессии — сразу «готово», user = null', async () => {

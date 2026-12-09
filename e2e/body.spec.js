@@ -4,7 +4,7 @@
 // строка в Профиле. Офлайн: сервер не нужен, синк копит правку.
 // ============================================================================
 import { test, expect } from '@playwright/test'
-import { seedAndLogin } from './helpers.js'
+import { enterPin, seedAndLogin } from './helpers.js'
 
 const ymd = (shift) => {
   const d = new Date()
@@ -30,7 +30,7 @@ async function addWeight(page, weight, date) {
 test('вес: две записи → перезагрузка → последняя сверху и график', async ({ page, context }) => {
   await context.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }))
   await context.route(/supabase\.co/, (route) => route.abort())
-  await seedAndLogin(page)
+  const user = await seedAndLogin(page)
 
   await openBody(page)
   await expect(page.getByText('Записей пока нет')).toBeVisible()
@@ -39,6 +39,8 @@ test('вес: две записи → перезагрузка → послед�
   await expect(page.locator('.body-now-v')).toHaveText('82.3 кг')
 
   await page.reload()
+  await page.getByRole('button', { name: user.name }).click()
+  await enterPin(page, user.pin)
   await page.getByRole('navigation', { name: 'Разделы' }).waitFor()
   await openBody(page)
   await expect(page.locator('.body-now-v')).toHaveText('82.3 кг')
