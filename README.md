@@ -176,6 +176,26 @@ kachalka-app работает как закрытый клуб. Само при�
 
 kachalka-app можно добавить на главный экран телефона — до входа или после. Это PWA, поэтому приложение запускается практически как обычное мобильное приложение и не требует установки из магазина.
 
+Открой [kachalka-app](https://kachalka-app.ru/app/) в браузере телефона.
+
+### iPhone · Safari
+
+| 1. Нажми кнопку меню слева от адреса. | 2. Нажми **«Поделиться»**. | 3. Выбери **Добавить на экран «Домой»**. |
+|---|---|---|
+| <img src="docs/screenshots/pwa-ios-safari-menu.png" width="250" alt="Кнопка меню Safari слева в нижней адресной строке"> | <img src="docs/screenshots/pwa-ios-safari-share.png" width="250" alt="Пункт «Поделиться» в меню Safari"> | <img src="docs/screenshots/pwa-ios-safari-home.png" width="250" alt="Добавить kachalka-app на экран «Домой»"> |
+
+### iPhone · Chrome
+
+| 1. Нажми **«Поделиться»** — квадрат со стрелкой вверх справа в адресной строке. | 2. Выбери **Добавить на экран «Домой»**. |
+|---|---|
+| <img src="docs/screenshots/pwa-ios-chrome-share.png" width="250" alt="Кнопка «Поделиться» справа от адреса kachalka-app.ru в Chrome"> | <img src="docs/screenshots/pwa-ios-chrome-home.png" width="250" alt="Добавить kachalka-app на экран «Домой» из Chrome"> |
+
+### Android · Яндекс Браузер
+
+| 1. Нажми **⋮** справа от адреса внизу экрана. | 2. Выбери **«Добавить ярлык на рабочий стол»** — строку под «Добавить на Табло». |
+|---|---|
+| <img src="docs/screenshots/pwa-android-yandex-menu.png" width="250" alt="Три точки справа от адреса kachalka-app.ru в Яндекс Браузере"> | <img src="docs/screenshots/pwa-android-yandex-shortcut.png" width="250" alt="Пункт «Добавить ярлык на рабочий стол» в меню Яндекс Браузера"> |
+
 ## Сторонние материалы
 
 - Карта тела: SVG-пути адаптированы из [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), MIT, © 2022 ELABBASSI Hicham.
