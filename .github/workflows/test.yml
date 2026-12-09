@@ -22,6 +22,11 @@ on:
   pull_request:
   workflow_call:
 
+# Новый прогон заменяет предыдущий для той же ветки или PR. У релизного тега свой ref.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # Только чтение кода; при вызове из deploy.yml права и так задает вызывающая задача.
 permissions:
   contents: read
