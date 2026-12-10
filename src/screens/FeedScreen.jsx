@@ -124,8 +124,8 @@ export default function FeedScreen({ user, onOpenMember, flashId = null, thread 
       if (!aliveRef.current) return
       setUpdatedAt(Date.now())
       setNowTick(Date.now())
-    } catch (err) {
-      if (aliveRef.current) setError('Не удалось обновить ленту: ' + (err?.message ?? err))
+    } catch {
+      if (aliveRef.current) setError('Не удалось загрузить ленту')
     } finally {
       if (aliveRef.current) setRefreshing(false)
     }
@@ -183,13 +183,14 @@ export default function FeedScreen({ user, onOpenMember, flashId = null, thread 
           order:-1), как было раньше. */}
       <div className={railHidden ? 'feed-layout feed-layout--solo' : 'feed-layout'}>
         <div className="feed-main">
-          {/* «Офлайн» — только пока показать нечего: при запуске кэш еще не прочитан (список
-              пуст), и плашка оставалась висеть над подгрузившимися карточками. */}
-          {error && !(error === OFFLINE_EMPTY && list.length) && <div className="banner error">{error}</div>}
+          {error && !loading && <div className={list.length ? 'banner' : 'banner error'} role="status">
+            <span>{list.length ? 'Показаны сохранённые тренировки' : error}</span>{' '}
+            <button className="link-btn" onClick={refresh} disabled={refreshing}>{list.length ? 'Обновить' : 'Повторить'}</button>
+          </div>}
 
           {loading && <CardsSkeleton cards={3} height={120} />}
 
-          {!loading && list.length === 0 && !error && (
+          {!loading && list.length === 0 && !error && !refreshing && (
             <>
               <EmptyHint emoji="👥" title="Лента друзей">
                 Здесь появляются тренировки друзей и участников твоих кругов — на них можно ставить

@@ -183,7 +183,7 @@ describe('WorkoutScreen: таймер отдыха', () => {
     writeDraft(`workout_draft_new_${user.id}`, draft)
     render(<WorkoutScreen user={user} onSaved={() => {}} />)
     fireEvent.click(pill())
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
     await waitFor(() => expect(localStorage.getItem('gym_app_rest_run_u1')).toBeNull())
     expect(cancelRestPush).toHaveBeenCalled()
   })

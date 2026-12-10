@@ -1,3 +1,4 @@
+import { normalizeName } from '../lib/similar.js'
 import PhaseTag from '../components/workout/PhaseTag.jsx'
 import { localYmd } from '../lib/calendar.js'
 import Chevron from '../components/ui/Chevron.jsx'
@@ -106,6 +107,9 @@ export default function HistoryScreen({
   // Фильтр по группе мышц (null = «Все»). Чипы строим только из реально
   // встречающихся групп, чтобы не показывать пустые.
   const [filter, setFilter] = useState(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const term = normalizeName(query)
   const [monthFilter, setMonthFilter] = useState(null)
   // Календарь (v6.3.0): false — закрыт, иначе { date } — с какого дня открыть.
   const [calendar, setCalendar] = useState(false)
@@ -117,8 +121,9 @@ export default function HistoryScreen({
   const [calendarReturn, setCalendarReturn] = useState(null)
   const groups = useMemo(() => availableGroups(list), [list])
   const shown = useMemo(
-    () => list.filter((w) => matchesGroup(w.entries, filter) && (!monthFilter || localYmd(w.performed_at).startsWith(monthFilter))),
-    [list, filter, monthFilter]
+    () => list.filter((w) => matchesGroup(w.entries, filter) &&
+      (!term || w.entries?.some(e => normalizeName(e.exercise?.name).includes(term))) && (!monthFilter || localYmd(w.performed_at).startsWith(monthFilter))),
+    [list, filter, monthFilter, term]
   )
 
   // Режим экспорта: мультивыбор тренировок из списка → выгрузка в JSON. Общий хук
@@ -134,6 +139,7 @@ export default function HistoryScreen({
     setCalendarReturn(null)
     const targetMonth = typeof openCalendar === 'object' ? openCalendar?.month : null
     setMonthFilter(targetMonth ?? null)
+    setQuery('')
     if (targetMonth) setFilter(null)
     setCalendar({ date: targetMonth ? `${targetMonth}-01` : openCalendar, monthOnly: Boolean(targetMonth) })
     setFromRhythm(Boolean(onReturn) && !targetMonth)
@@ -299,9 +305,10 @@ export default function HistoryScreen({
       <div className="screen-head history-screen-head">
         <h2 className="screen-title tab-title">Мои тренировки</h2>
         {list.length > 0 && (
+          <><button className="btn btn--sm" aria-expanded={searchOpen} onClick={() => { setSearchOpen(!searchOpen); setQuery('') }}>Поиск</button>
           <button className="back-btn" aria-label="Календарь тренировок" onClick={() => setCalendar({ date: null })}>
             <Icon name="calendar" size={20} />
-          </button>
+          </button></>
         )}
       </div>
     )
@@ -336,6 +343,7 @@ export default function HistoryScreen({
             «+ Новая тренировка» в боковой колонке (App.jsx). Своя кнопка хаба убрана,
             чтобы не дублировать. */}
 
+        {searchOpen && <input className="inp full" type="search" autoFocus={selected === null} aria-label="Поиск по упражнению" placeholder="Название упражнения" value={query} onChange={e => setQuery(e.target.value)} />}
         <div className="menu-group tpl-link">
           {selected === null && !selectMode && <NextWorkoutPlan key={user.id} userId={user.id} workouts={list} onStart={openCopied} />}
           {!selectMode && <MenuRow icon="template" title="Шаблоны" onClick={() => setSelected('templates')} />}
@@ -382,7 +390,8 @@ export default function HistoryScreen({
         )}
 
         {!loading && list.length > 0 && shown.length === 0 && (
-          <p className="muted empty">Нет тренировок с группой «{filter}».</p>
+          <div className="empty"><p className="muted">{monthFilter ? 'За ' + new Date(monthFilter + '-01T12:00:00').toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) + ' нет тренировок' : 'Нет тренировок'}{filter && ' с группой «' + filter + '»'}{term && ' по запросу «' + query.trim() + '»'}.</p>
+            <button className="btn btn--sm" onClick={() => { setMonthFilter(null); setFilter(null); setQuery('') }}>Сбросить фильтры</button></div>
         )}
 
         {shown.map((w) => {
@@ -424,7 +433,7 @@ export default function HistoryScreen({
               <MuscleTags entries={w.entries} />
 
               <ul className="history-list">
-                {(w.entries ?? []).map((e, i) => (
+                {(w.entries ?? []).filter(e => !term || normalizeName(e.exercise?.name).includes(term)).map((e, i) => (
                   <li key={e.exercise_id ?? e.exercise?.id ?? i} className="history-ex">
                     <span className="history-ex-name"><PhaseTag entry={e} />{e.exercise?.name ?? '—'}</span>
                     <span className="history-ex-sets">

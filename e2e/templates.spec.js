@@ -122,7 +122,7 @@ test('шаблон после перезагрузки подставляет в
     await expect(sets.nth(i).locator('input').nth(0)).toHaveValue(weight)
     await expect(sets.nth(i).locator('input').nth(1)).toHaveValue(reps)
   }
-  const saveWorkout = page.getByRole('button', { name: /^Сохранить \(/ })
+  const saveWorkout = page.getByRole('button', { name: /^Сохранить \d+ подход/ })
   await expect(saveWorkout).toBeDisabled()
   await sets.nth(2).locator('input').first().fill('70')
   await expect(saveWorkout).toBeEnabled()

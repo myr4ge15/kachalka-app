@@ -41,6 +41,22 @@ const workout = {
 describe('ProgressScreen — ориентир цели', () => {
   beforeEach(() => vi.mocked(useLiveQuery).mockReset())
 
+  it('открывает за день одну запись или выбор из двух и возвращается к графику', () => {
+    const sameDay = [workout]
+    vi.mocked(useLiveQuery).mockImplementation(fn => String(fn).includes('getWorkouts') ? sameDay : [])
+    render(<ProgressScreen user={{ id: 'u1' }} />)
+    const dateButton = screen.getByRole('button', { name: /^Открыть тренировки за/ })
+    fireEvent.click(dateButton)
+    expect(screen.getByRole('dialog')).toHaveTextContent('Жим лежа')
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+    sameDay.push({ ...workout, id: 'w2' })
+    fireEvent.click(dateButton)
+    fireEvent.click(screen.getAllByRole('button', { name: /^Тренировка / })[1])
+    expect(screen.getByRole('dialog')).toHaveTextContent('90×5')
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к тренировкам за день' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+    expect(dateButton).toBeVisible()
+  })
   it('показывает разрыв до активной цели и открывает ее', () => {
     vi.mocked(useLiveQuery)
       .mockReturnValueOnce([workout])

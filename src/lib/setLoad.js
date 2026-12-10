@@ -16,6 +16,16 @@ export function withLoad(set, unit, value) {
   return next
 }
 
+// Значение после выбора единицы в редакторе. Пустая строка остаётся пустой.
+export function changeLoadUnit(set, unit, mode = 'keep') {
+  const value = loadValue(set) ?? ''
+  if (mode === 'clear' || String(value).trim() === '') return withLoad(set, unit, '')
+  if (mode !== 'convert' || loadUnit(set) === unit) return withLoad(set, unit, value)
+  const number = Number(String(value).replace(',', '.'))
+  const converted = unit === 'lb' ? number / LB_KG : number * LB_KG
+  return withLoad(set, unit, Math.min(loadLimit(unit), Math.round(converted * 100) / 100))
+}
+
 export function storedSet(s) {
   return { weight: Number(s.weight), reps: Number(s.reps), ...(s.load_input && { load_input: s.load_input }) }
 }

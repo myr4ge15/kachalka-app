@@ -850,7 +850,8 @@ a.btn { display: flex; text-decoration: none; }
 }
 .wk-save-bar .save-btn { margin: 0; }
 /* Предупреждение о строках, которые не попадут в запись (в потоке, над спейсером). */
-.wk-skip-note { margin: 12px 4px 0; color: var(--yellow); font-size: var(--fs-meta); line-height: 1.35; }
+.wk-save-spacer.with-note { min-height: 148px; }
+.wk-skip-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface-solid); border-radius: var(--r-md); margin-bottom: 4px; color: var(--yellow); font-size: var(--fs-meta); line-height: 1.35; }
 /* Резерв, чтобы последний контент прокручивался выше плавающей кнопки. */
 .wk-save-spacer, .tpl-save-spacer { height: 76px; }
 .tpl-save-bar .save-btn:disabled { background: var(--surface-solid); }

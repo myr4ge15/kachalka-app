@@ -30,7 +30,8 @@ import ExercisePicker from '../components/exercises/ExercisePicker.jsx'
 import TechniqueSheet from '../components/exercises/TechniqueSheet.jsx'
 import { techniqueSlugFor } from '../lib/technique.js'
 import TemplatePicker from '../components/templates/TemplatePicker.jsx'
-import { withLoad, loadValue } from '../lib/setLoad.js'
+import { flushSync } from 'react-dom'
+import { changeLoadUnit } from '../lib/setLoad.js'
 import ExerciseCard from '../components/exercises/ExerciseCard.jsx'
 import DateField from '../components/ui/DateField.jsx'
 import { workoutStartTime, withStartTime } from '../lib/dates.js'
@@ -454,7 +455,7 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
   const entriesToSave = entries.filter((e) => e.sets.length > 0)
   // Считаем ровно то, что запишется: строка без повторов (или с нечисловым весом)
   // в запись не попадает — о таких говорим прямо под кнопкой, а не молча теряем.
-  const { sets: totalSets, skipped: skippedSets, missingWeights } = countSavable(entriesToSave)
+  const { sets: totalSets, skipped: skippedSets, missingWeights, firstIssue } = countSavable(entriesToSave)
   const canSave = totalSets > 0 && !missingWeights && !saving
 
   async function save() {
@@ -726,8 +727,8 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
                   onApplyProg={applyProg}
                   onToggleProgSettings={toggleProgSettings}
                   onChangeProgSettings={changeProgSettings}
-                  onLoadUnit={(idx, unit) => setEntries(prev => prev.map((row, i) => i === idx ? {
-                    ...row, inputUnit: unit, sets: row.sets.map(s => withLoad(s, unit, loadValue(s))),
+                  onLoadUnit={(idx, unit, mode) => setEntries(prev => prev.map((row, i) => i === idx ? {
+                    ...row, inputUnit: unit, sets: row.sets.map(s => changeLoadUnit(s, unit, mode)),
                   } : row))}
                   onUpdateSet={updateSet}
                   onStep={step}
@@ -758,7 +759,12 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
 
           {!isNew && workoutActions}
 
-          <SaveBar canSave={canSave} saving={saving} totalSets={totalSets} skippedSets={skippedSets} missingWeights={missingWeights} onSave={save} />
+          <SaveBar canSave={canSave} saving={saving} totalSets={totalSets} skippedSets={skippedSets} missingWeights={missingWeights} issue={firstIssue} onCheck={() => {
+            flushSync(() => activateExercise(firstIssue.exercise.id))
+            const input = activeCardRef.current?.querySelector('[data-set-field="' + firstIssue.index + '-' + firstIssue.field + '"]')
+            input?.focus()
+            input?.scrollIntoView?.({ block: 'center' })
+          }} onSave={save} />
         </>
       )}
 

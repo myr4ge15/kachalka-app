@@ -85,6 +85,19 @@ describe('HistoryScreen', () => {
     })
   })
 
+  it('ищет по упражнению локально и сбрасывает пустой поиск', () => {
+    render(<HistoryScreen user={user} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск' }))
+    const input = screen.getByRole('searchbox')
+    fireEvent.change(input, { target: { value: 'ЛЁЖА' } })
+    expect(screen.getByText('Жим лежа')).toBeVisible()
+    fireEvent.change(input, { target: { value: 'румын' } })
+    expect(screen.getByText(/Нет тренировок по запросу/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+    expect(input).toHaveValue('')
+    expect(screen.getByText('Жим лежа')).toBeVisible()
+  })
+
   it('«Копировать тренировку» открывает новую; «Назад» из нее — к списку (26.10.2026)', () => {
     render(<HistoryScreen user={user} />)
     fireEvent.click(screen.getByText('Жим лежа').closest('button'))

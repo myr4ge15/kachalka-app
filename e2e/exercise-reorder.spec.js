@@ -122,7 +122,7 @@ test('перетаскивание за ручку → новый порядок
   await page.reload()
   await page.getByRole('button', { name: 'Записать тренировку' }).click()
   await expect(rows.first()).toHaveAttribute('data-exercise-id', original[1])
-  await page.getByRole('button', { name: /^Сохранить \(/ }).click()
+  await page.getByRole('button', { name: /^Сохранить \d+ подход/ }).click()
   await expect(page.getByRole('dialog', { name: 'Тренировка готова' })).toBeVisible()
   const saved = await page.evaluate(async userId => {
     const { getWorkouts } = await import('/kachalka-app/src/db/repo.js')

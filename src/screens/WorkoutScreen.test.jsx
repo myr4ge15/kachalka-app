@@ -111,6 +111,7 @@ describe('WorkoutScreen', () => {
     expect(screen.getByDisplayValue('15')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Применить рекомендацию' }))
     expect(screen.queryByDisplayValue('80')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^План на сегодня/ }))
     fireEvent.click(screen.getByRole('button', { name: 'отменить рекомендацию' }))
     expect(screen.getByDisplayValue('80')).toBeInTheDocument()
     expect(screen.getByDisplayValue('60')).toBeInTheDocument()
@@ -222,7 +223,7 @@ describe('WorkoutScreen', () => {
     render(<WorkoutScreen user={user} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'тяжело' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
 
     await waitFor(() => expect(setWorkoutFeels).toHaveBeenCalledOnce())
     const [uid, wId, , feels] = vi.mocked(setWorkoutFeels).mock.calls[0]
@@ -242,7 +243,7 @@ describe('WorkoutScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'легко' }))
     expect(screen.getByRole('button', { name: 'легко' })).toHaveAttribute('aria-pressed', 'false')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
     await waitFor(() => expect(setWorkoutFeels).toHaveBeenCalledOnce())
     expect(vi.mocked(setWorkoutFeels).mock.calls[0][3]).toEqual({})
   })
@@ -254,7 +255,7 @@ describe('WorkoutScreen', () => {
     render(<WorkoutScreen user={user} onSaved={onSaved} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'нормально' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce())
     expect(screen.queryByText(/Не сохранилось/)).not.toBeInTheDocument()
@@ -289,10 +290,10 @@ describe('WorkoutScreen', () => {
     render(<WorkoutScreen user={user} workoutId="w1" />)
 
     await screen.findByText('Жим лежа')
-    expect(screen.getByRole('button', { name: 'Сохранить (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сохранить 2 подхода' })).toBeInTheDocument()
     expand()
     fireEvent.click(screen.getByRole('button', { name: 'Удалить подход 2' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
 
     await waitFor(() => expect(saveWorkout).toHaveBeenCalledOnce())
     expect(vi.mocked(saveWorkout).mock.calls[0][0].entries[0].sets)
@@ -343,7 +344,7 @@ describe('WorkoutScreen', () => {
     await screen.findByText('Жим лежа')
     expand()
     fireEvent.click(screen.getByRole('button', { name: '+ подход (повтор предыдущего)' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 2 подхода' }))
 
     await waitFor(() => expect(saveWorkout).toHaveBeenCalledOnce())
     expect(vi.mocked(saveWorkout).mock.calls[0][0].entries[0].sets).toHaveLength(2)
@@ -360,7 +361,7 @@ describe('WorkoutScreen', () => {
     render(<WorkoutScreen user={user} workoutId="w1" onSaved={onSaved} onBack={onBack} />)
 
     await screen.findByText('Жим лежа')
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
 
     await waitFor(() => expect(onBack).toHaveBeenCalledOnce())
     expect(onSaved).not.toHaveBeenCalled()
@@ -423,7 +424,7 @@ describe('WorkoutScreen', () => {
     })
     expect(screen.getByText('Жим лежа')).toBeInTheDocument()
     expect(screen.getByText('Жим лежа').closest('[data-exercise-id]')).toHaveAttribute('data-active', 'true')
-    expect(screen.getByRole('button', { name: 'Сохранить (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сохранить 1 подход' })).toBeInTheDocument()
   })
 
   it('сохраняет весь состав, включая компактные неактивные карточки', async () => {
@@ -431,7 +432,7 @@ describe('WorkoutScreen', () => {
     const onBack = vi.fn()
     render(<WorkoutScreen user={user} onBack={onBack} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 2 подхода' }))
 
     await waitFor(() => expect(saveWorkout).toHaveBeenCalledOnce())
     expect(vi.mocked(saveWorkout).mock.calls[0][0].entries).toHaveLength(2)
@@ -449,7 +450,7 @@ describe('WorkoutScreen', () => {
     const onBack = vi.fn()
     render(<WorkoutScreen user={user} onSaved={onSaved} onBack={onBack} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith({
       workout: expect.objectContaining({ id: 'saved-workout' }),
@@ -470,7 +471,7 @@ describe('WorkoutScreen', () => {
     const onSaved = vi.fn()
     render(<WorkoutScreen user={user} onSaved={onSaved} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 1 подход' }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({
       events: [expect.objectContaining({
@@ -496,7 +497,7 @@ describe('WorkoutScreen', () => {
       vi.mocked(getWorkout).mockResolvedValue({ ...existing(), performed_at: '2026-12-04' })
       render(<WorkoutScreen user={user} workoutId={mode === 'правка' ? 'w1' : undefined} />)
       const time = await screen.findByLabelText('Время начала тренировки')
-      const save = screen.getByRole('button', { name: 'Сохранить (1)' })
+      const save = screen.getByRole('button', { name: 'Сохранить 1 подход' })
       fireEvent.change(time, { target: { value: '12:31' } })
       fireEvent.click(save)
       expect(saveWorkout).not.toHaveBeenCalled()
@@ -525,15 +526,15 @@ describe('WorkoutScreen', () => {
     await screen.findByText('Жим лежа')
     expand()
     fireEvent.click(screen.getByRole('button', { name: '+ подход (повтор предыдущего)' }))
-    expect(screen.getByRole('button', { name: 'Сохранить (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сохранить 2 подхода' })).toBeInTheDocument()
     first.unmount() // «Назад», другая вкладка, поворот планшета
 
     render(<WorkoutScreen user={user} workoutId="w1" />)
-    expect(await screen.findByRole('button', { name: 'Сохранить (2)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Сохранить 2 подхода' })).toBeInTheDocument()
     expect(screen.getByText(/несохраненные правки/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Вернуть как было' }))
-    expect(screen.getByRole('button', { name: 'Сохранить (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сохранить 1 подход' })).toBeInTheDocument()
     expect(readDraft('workout_edit_u1_w1')).toBeUndefined()
   })
 
@@ -544,7 +545,7 @@ describe('WorkoutScreen', () => {
     })
     vi.mocked(getWorkout).mockResolvedValue(existing('v2'))
     render(<WorkoutScreen user={user} workoutId="w1" />)
-    expect(await screen.findByRole('button', { name: 'Сохранить (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Сохранить 1 подход' })).toBeInTheDocument()
     expect(screen.queryByText(/несохраненные правки/)).toBeNull()
     expect(readDraft('workout_edit_u1_w1')).toBeUndefined()
   })
@@ -556,7 +557,7 @@ describe('WorkoutScreen', () => {
     expand()
     fireEvent.click(screen.getByRole('button', { name: '+ подход (повтор предыдущего)' }))
     expect(readDraft('workout_edit_u1_w1')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить 2 подхода' }))
     await waitFor(() => expect(saveWorkout).toHaveBeenCalledOnce())
     await waitFor(() => expect(readDraft('workout_edit_u1_w1')).toBeUndefined())
   })
@@ -586,7 +587,9 @@ describe('WorkoutScreen', () => {
   it('незаполненный подход не входит в счетчик и о нем сказано', async () => {
     writeDraft('workout_draft_new_u1', [{ ...draft[0], sets: [{ weight: 60, reps: 8, _k: 'a' }, { weight: 60, reps: '', _k: 'b' }] }])
     render(<WorkoutScreen user={user} />)
-    expect(screen.getByRole('button', { name: 'Сохранить (1)' })).toBeInTheDocument()
-    expect(screen.getByText(/1 незаполненный подход не сохранится/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сохранить 1 подход' })).toBeInTheDocument()
+    expect(screen.getByText(/1 подход будет пропущен/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Проверить' }))
+    expect(screen.getByLabelText('Повторения, подход 2', { exact: true })).toHaveFocus()
   })
 })

@@ -226,7 +226,7 @@ describe('панель автопрогрессии', () => {
     render(<WorkoutScreen user={user} />)
     fireEvent.click(screen.getByRole('button', { name: 'Добавить упражнение' }))
     fireEvent.click(screen.getByRole('button', { name: 'выбрать упражнение' }))
-    await screen.findByText(/Рекомендуем сегодня/)
+    fireEvent.click(await screen.findByRole('button', { name: /^План на сегодня/ }))
   }
 
   it('рекомендация применена сразу; «вернуть как в прошлый раз» ↔ «Применить рекомендацию»', async () => {

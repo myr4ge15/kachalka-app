@@ -124,7 +124,7 @@ describe('FeedScreen', () => {
     unmount()
     mocks.feed = [post()]
     renderFeed()
-    expect(screen.queryByText(/недоступна офлайн/)).toBeNull()
+    expect(screen.getByText('Показаны сохранённые тренировки')).toBeVisible()
   })
 
   it('офлайн при запуске: кэш подгрузился позже — плашки «недоступна» нет', () => {
@@ -134,26 +134,26 @@ describe('FeedScreen', () => {
     mocks.feed = [post()]
     rerender(<div className="content"><FeedScreen user={ME} onOpenMember={vi.fn()} /></div>)
     expect(screen.getByText('Петя')).toBeInTheDocument()
-    expect(screen.queryByText(/недоступна офлайн/)).toBeNull()
+    expect(screen.getByText('Показаны сохранённые тренировки')).toBeVisible()
   })
 
   it('ошибка обновления — баннер; кнопка «Обновить» повторяет', async () => {
     vi.mocked(fetchFeed).mockRejectedValueOnce(new Error('503'))
     mocks.feed = []
     renderFeed()
-    expect(await screen.findByText('Не удалось обновить ленту: 503')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Обновить ленту' }))
-    await waitFor(() => expect(screen.queryByText(/Не удалось обновить/)).toBeNull())
+    expect(await screen.findByText('Не удалось загрузить ленту')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    await waitFor(() => expect(screen.queryByText(/Не удалось загрузить/)).toBeNull())
     expect(fetchFeed).toHaveBeenCalledTimes(2)
   })
 
-  it('пустая лента (v9.0.0): у всех подсказка и кнопки «Друзья» и «Мой круг»', () => {
+  it('пустая лента (v9.0.0): у всех подсказка и кнопки «Друзья» и «Мой круг»', async () => {
     mocks.feed = []
     mocks.priv = true
     const onOpenCircle = vi.fn()
     const onOpenFriends = vi.fn()
     renderFeed({ onOpenCircle, onOpenFriends })
-    expect(screen.getByText('Лента друзей')).toBeInTheDocument()
+    expect(await screen.findByText('Лента друзей')).toBeInTheDocument()
     expect(screen.getByText('Тренировки друзей и участников твоих кругов')).toBeInTheDocument()
     expect(screen.queryByText(/Приватный режим/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Друзья' }))

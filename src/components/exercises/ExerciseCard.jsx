@@ -71,20 +71,10 @@ export default function ExerciseCard({
   const pace = isDistance ? bestPace(entry.sets) ?? lastPace(entry.sets) : null
   const summary = exerciseFocusSummary(entry)
   const planNote = visiblePlanNote(entry, Boolean(restSlot))
-  // Блок «Прошлая / Рекомендуем» (аудит 16.10): занимал ~40% карточки и после того, как
-  // подходы уже правят. Рекомендация применена, а подходы с ней разошлись (человек ввел свое) —
-  // сворачиваем в одну строку, раскрыть можно тапом; шестеренка остается в строке. Не применена
-  // (в т. ч. план шаблона) — блок целиком: там кнопка «Применить рекомендацию».
-  // 19.10.2026 (fb_420182ea, fb_cc29e75a): «правили» запоминается — вернул подходы ровно к
-  // рекомендации, блок больше не разворачивается сам; раскрытый вручную сворачивается стрелкой
-  // в его шапке. Отметка сбрасывается, когда рекомендация снята (откат / выключили).
   const [apOpen, setApOpen] = useState(false)
-  const [apEdited, setApEdited] = useState(false)
   const live = entry.prog && !referenceOnly && !entry.prog.muted && entry.prog.applied ? entry.prog : null
-  const diverged = Boolean(live) && !sameSets(entry.sets, live.recSets)
-  if (diverged && !apEdited) setApEdited(true)
-  if (!live && (apEdited || apOpen)) { setApEdited(false); setApOpen(false) }
-  const apFoldable = Boolean(live) && apEdited
+  if (!live && apOpen) setApOpen(false)
+  const apFoldable = Boolean(live)
   const apCompact = apFoldable && !apOpen && !live.settingsOpen
 
   // Ручка остается тем же DOM-узлом при сворачивании под пальцем.
@@ -170,10 +160,9 @@ export default function ExerciseCard({
           ) : apCompact ? (
             <div className="ap-muted-row">
               <button type="button" className="ap-compact" aria-expanded="false"
-                aria-label={`Прошлая тренировка и рекомендация: ${daysAgoLabel(entry.prog.whenIso)}`}
                 onClick={() => setApOpen(true)}>
-                <span className="ap-lbl">Прошлая · {daysAgoLabel(entry.prog.whenIso)}</span>
-                <span className="ap-prev"><SetsCells metric={metric} sets={entry.prog.prev} sep=" · " empty="" /></span>
+                <span className="ap-lbl">План на сегодня</span>
+                <span className="ap-prev">{exerciseFocusSummary({ exercise: entry.exercise, sets: live.recSets }).sets}</span>
                 <Chevron toggle size={16} />
               </button>
               <button
@@ -270,7 +259,7 @@ export default function ExerciseCard({
       <div className="sets-head">
         {count
           ? <><span>#</span><span>{valLabel}</span><span></span></>
-          : <><span>#</span>{metric === 'weight' && onLoadUnit ? <LoadUnitPicker unit={unit} onChange={value => onLoadUnit(ei, value)} /> : <span>{isDistance ? 'км' : extra ? '±кг' : 'кг'}</span>}<span>{isDistance || load ? 'мин:сек' : 'повт.'}</span><span></span></>}
+          : <><span>#</span>{metric === 'weight' && onLoadUnit ? <LoadUnitPicker unit={unit} sets={entry.sets} name={entry.exercise.name} onChange={(value, mode) => onLoadUnit(ei, value, mode)} /> : <span>{isDistance ? 'км' : extra ? '±кг' : 'кг'}</span>}<span>{isDistance || load ? 'мин:сек' : 'повт.'}</span><span></span></>}
       </div>
 
       {entry.sets.map((s, si) => (
@@ -286,7 +275,7 @@ export default function ExerciseCard({
               {/* Ноль доп. веса — пустое поле. Только ЧИСЛОВОЙ ноль: строку ввода
                   («-», «0.») показываем как есть, иначе минус и «0,5» не набрать. */}
               <SetInput
-                inputMode={extra ? 'text' : 'decimal'} value={(extra || load) && s.weight === 0 ? '' : fmtNum(loadValue(s) ?? '')}
+                data-set-field={si + '-weight'} inputMode={extra ? 'text' : 'decimal'} value={(extra || load) && s.weight === 0 ? '' : fmtNum(loadValue(s) ?? '')}
                 aria-label={`${isDistance ? 'Дистанция, км' : extra ? 'Доп. вес' : load ? 'Вес снаряда' : unit === 'block' ? 'Номер блока' : unit === 'lb' ? 'Вес, lb' : 'Вес'}, подход ${si + 1}`}
                 placeholder={isDistance ? 'км' : (extra || load) ? '0' : undefined}
                 onChange={(e) => onUpdateSet(ei, si, 'weight', e.target.value.replace(',', '.').replace('−', '-'))}
@@ -298,7 +287,7 @@ export default function ExerciseCard({
           {isTime ? (
             <div className="stepper" role="group" aria-label={`Подход ${si + 1}, время`}>
               <HoldButton aria-label="Меньше время" onTrigger={() => onStep(ei, si, 'reps', -setStep(metric, 'reps'))}>−</HoldButton>
-              <TimeInput
+              <TimeInput data-set-field={si + '-reps'}
                 value={s.reps}
                 aria-label={`Время, подход ${si + 1}`}
                 onChange={(sec) => onUpdateSet(ei, si, 'reps', sec)}
@@ -309,7 +298,7 @@ export default function ExerciseCard({
             <div className="stepper" role="group" aria-label={`Подход ${si + 1}, повторения`}>
               <HoldButton aria-label="Меньше повторений" onTrigger={() => onStep(ei, si, 'reps', -setStep(metric, 'reps'))}>−</HoldButton>
               <SetInput
-                inputMode="numeric" pattern="[0-9]*" value={s.reps}
+                data-set-field={si + '-reps'} inputMode="numeric" pattern="[0-9]*" value={s.reps}
                 aria-label={`Повторения, подход ${si + 1}`}
                 onChange={(e) => onUpdateSet(ei, si, 'reps', e.target.value.replace(/\D/g, ''))}
               />
@@ -381,11 +370,6 @@ function AddSetButton({ onClick, short = false }) {
 function SetInput(props) {
   const select = useSelectOnFocus()
   return <input type="text" autoComplete="off" {...props} {...select} />
-}
-
-// Подходы совпадают с предложенными (рекомендация или прошлая) — значит, их еще не правили.
-function sameSets(a = [], b = []) {
-  return a.length === b.length && a.every((s, i) => String(s.weight ?? '') === String(b[i]?.weight ?? '') && String(s.reps ?? '') === String(b[i]?.reps ?? ''))
 }
 
 function GearIcon() {

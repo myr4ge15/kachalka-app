@@ -66,7 +66,7 @@ export function layoutProblems(page) {
 }
 
 // «Сохранить» композера (с числом подходов в скобках).
-export const saveButton = (page) => page.getByRole('button', { name: /^Сохранить( \(\d+\))?$/ })
+export const saveButton = (page) => page.getByRole('button', { name: /^Сохранить( \d+ подход(а|ов)?)?$/ })
 
 // Сеть по требованию (покрытие тестами 19.10.2026): navigator.onLine читает флаг страницы.
 // По умолчанию офлайн, как в остальных спеках; setOnline(page, true) включает сеть до

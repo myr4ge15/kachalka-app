@@ -4,26 +4,20 @@ import { plural } from '../../lib/plural.js'
 // на длинной тренировке) + спейсер, позволяющий проскроллить последний элемент
 // выше кнопки. Презентационная: состояние сохранения и обработчик — от WorkoutScreen.
 //
-// skippedSets — строки, которые в запись не попадут (нет повторов / нечисловой вес).
-// Число на кнопке их не включает, а строка-предупреждение стоит в потоке над
-// спейсером: так видно, ЧТО будет записано, до нажатия.
-export default function SaveBar({ canSave, saving, totalSets, skippedSets = 0, missingWeights = 0, onSave }) {
-  return (
-    <>
-      {missingWeights > 0 && <p className="wk-skip-note" role="status">Впиши вес в силовых подходах или удали лишние.</p>}
-      {!missingWeights && skippedSets > 0 && (
-        <p className="wk-skip-note" role="status">
-          {skippedSets} {plural(skippedSets, 'незаполненный подход', 'незаполненных подхода', 'незаполненных подходов')}{' '}
-          не {plural(skippedSets, 'сохранится', 'сохранятся', 'сохранятся')} — впиши повторения или удали
-        </p>
-      )}
-      {/* Место под липкий бар — последний элемент можно проскроллить выше кнопки. */}
-      <div className="wk-save-spacer" aria-hidden="true" />
-      <div className="wk-save-bar">
-        <button className="btn primary full save-btn" disabled={!canSave} onClick={onSave}>
-          {saving ? 'Сохранение…' : `Сохранить${totalSets ? ` (${totalSets})` : ''}`}
-        </button>
-      </div>
-    </>
-  )
+export default function SaveBar({ canSave, saving, totalSets, skippedSets = 0, missingWeights = 0, issue, onCheck, onSave }) {
+  const weightLabel = issue?.metric === 'distance' ? 'дистанцию' : 'нагрузку'
+  const repsLabel = ['time', 'distance'].includes(issue?.metric) ? 'время' : 'повторы'
+  return <>
+    <div className={'wk-save-spacer' + (issue ? ' with-note' : '')} aria-hidden="true" />
+    <div className="wk-save-bar">
+      {issue && <div className="wk-skip-note">
+        <span role="status">{missingWeights ? 'Заполни нагрузку' : skippedSets + ' ' + plural(skippedSets, 'подход будет пропущен', 'подхода будут пропущены', 'подходов будут пропущены')}.
+          {' '}{issue.exercise.name}, подход {issue.index + 1} — проверь {issue.field === 'weight' ? weightLabel : repsLabel}.</span>
+        <button className="link-btn" onClick={onCheck}>Проверить</button>
+      </div>}
+      <button className="btn primary full save-btn" disabled={!canSave} onClick={onSave}>
+        {saving ? 'Сохранение…' : totalSets ? 'Сохранить ' + totalSets + ' ' + plural(totalSets, 'подход', 'подхода', 'подходов') : 'Сохранить'}
+      </button>
+    </div>
+  </>
 }

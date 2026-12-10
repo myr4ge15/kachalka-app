@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fmtSet, setTonnage } from './metric.js'
-import { loadValue, personalLoadGain, storedSet, withLoad } from './setLoad.js'
+import { changeLoadUnit, loadValue, personalLoadGain, storedSet, withLoad } from './setLoad.js'
 import { savableSet } from './setLimits.js'
 import { workoutFinishSummary } from './workoutFinish.js'
 import { buildRecommendation } from './progressionCard.js'
@@ -13,6 +13,16 @@ const entry = (...sets) => ({ exercise: ex, sets })
 const workout = (...sets) => ({ entries: [entry(...sets)], performed_at: '2026-11-20' })
 
 describe('личные единицы весового подхода', () => {
+  it('переключает единицы с пересчётом, сохранением чисел или очисткой', () => {
+    const kg = set('kg', 60)
+    const lb = changeLoadUnit(kg, 'lb', 'convert')
+    expect(lb.weight).toBe(60)
+    expect(loadValue(lb)).toBe(132.28)
+    expect(loadValue(changeLoadUnit(lb, 'kg', 'convert'))).toBe(60)
+    expect(loadValue(changeLoadUnit(kg, 'lb'))).toBe(60)
+    expect(loadValue(changeLoadUnit(kg, 'block', 'clear'))).toBe('')
+    expect(loadValue(changeLoadUnit(set('kg', ''), 'lb', 'convert'))).toBe('')
+  })
   it('оставляет исходную запись рядом с килограммами, включая старые подходы', () => {
     expect(savableSet(set('lb', '100', 10))).toEqual({ weight: 45.36, reps: 10, load_input: { unit: 'lb', value: 100 } })
     expect(storedSet({ weight: '20', reps: '8' })).toEqual({ weight: 20, reps: 8 })

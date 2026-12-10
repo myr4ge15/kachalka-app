@@ -187,15 +187,21 @@ export function countSavable(entries) {
   let sets = 0
   let skipped = 0
   let missingWeights = 0
+  let firstIssue = null
   for (const e of entries ?? []) {
     const metric = exerciseMetric(e?.exercise)
-    for (const s of e?.sets ?? []) {
+    for (const [index, s] of (e?.sets ?? []).entries()) {
       if (savableSet(s, metric)) sets++
       else {
         skipped++
-        if (needsSetWeight(s, metric) && Number(s?.reps) > 0) missingWeights++
+        const blocking = needsSetWeight(s, metric) && Number(s?.reps) > 0
+        if (!firstIssue || (blocking && !missingWeights)) {
+          const field = savableSet({ ...s, reps: 1 }, metric) ? 'reps' : 'weight'
+          firstIssue = { exercise: e.exercise, index, field, metric }
+        }
+        if (blocking) missingWeights++
       }
     }
   }
-  return { sets, skipped, missingWeights }
+  return { sets, skipped, missingWeights, firstIssue }
 }

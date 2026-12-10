@@ -234,6 +234,7 @@ describe('ExerciseCard — панель автопрогрессии', () => {
   it('applied=true → показывает откат и зовет onRevertProg', () => {
     const entry = { ...weightEntry(), sets: [{ weight: 62.5, reps: 10, _k: 'a' }], prog: prog({ applied: true }) }
     const { cbs } = renderCard(entry)
+    fireEvent.click(screen.getByRole('button', { name: /^План на сегодня/ }))
     fireEvent.click(screen.getByText('вернуть как в прошлый раз'))
     expect(cbs.onRevertProg).toHaveBeenCalledWith(0)
   })
@@ -245,13 +246,13 @@ describe('ExerciseCard — панель автопрогрессии', () => {
     expect(screen.queryByText('Рекомендуем сегодня', { exact: false })).not.toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Настройки прогрессии'))
     expect(cbs.onToggleProgSettings).toHaveBeenCalledWith(0)
-    fireEvent.click(screen.getByRole('button', { name: /^Прошлая тренировка и рекомендация/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^План на сегодня/ }))
     expect(screen.getByText('Рекомендуем сегодня', { exact: false })).toBeInTheDocument()
   })
 
   it('раскрытую вручную можно свернуть обратно (fb_cc29e75a)', () => {
     renderCard({ ...weightEntry(), prog: prog({ applied: true }) })
-    fireEvent.click(screen.getByRole('button', { name: /^Прошлая тренировка и рекомендация/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^План на сегодня/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Свернуть прошлую тренировку и рекомендацию' }))
     expect(screen.queryByText('Рекомендуем сегодня', { exact: false })).not.toBeInTheDocument()
   })
