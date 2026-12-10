@@ -62,11 +62,15 @@ describe('serverIdentity', () => {
     rpc.mockResolvedValue({ data: null, error: null })
     expect(await mod.serverIdentity()).toEqual({ known: true, id: null })
   })
+  it.each([0, 503])('временная недоступность сервера (%s) допускает локальное восстановление', async status => {
+    rpc.mockResolvedValue({ status, data: null, error: { message: 'unavailable' } })
+    expect(await mod.serverIdentity()).toEqual({ known: false, id: null, unavailable: true, denied: false })
+  })
   it('ошибка RPC или сеть — unknown (не блокируем, но и не удаляем)', async () => {
-    rpc.mockResolvedValue({ data: null, error: { message: 'permission denied' } })
-    expect(await mod.serverIdentity()).toEqual({ known: false, id: null })
+    rpc.mockResolvedValue({ status: 403, data: null, error: { message: 'permission denied' } })
+    expect(await mod.serverIdentity()).toEqual({ known: false, id: null, unavailable: false, denied: true })
     rpc.mockRejectedValue(new TypeError('Failed to fetch'))
-    expect(await mod.serverIdentity()).toEqual({ known: false, id: null })
+    expect(await mod.serverIdentity()).toEqual({ known: false, id: null, unavailable: true })
   })
 })
 

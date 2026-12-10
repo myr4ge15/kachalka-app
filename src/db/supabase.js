@@ -95,10 +95,13 @@ export async function serverIdentity() {
   if (!isConfigured) return { known: false, id: null }
   try {
     const res = await withTimeout(supabase.rpc('app_uid'), IDENTITY_TIMEOUT_MS)
-    if (!res || res.error) return { known: false, id: null }
+    if (!res || res.error) {
+      const status = res?.status
+      return { known: false, id: null, unavailable: status === 0 || status >= 500, denied: status === 401 || status === 403 }
+    }
     return { known: true, id: res.data == null ? null : String(res.data) }
   } catch {
-    return { known: false, id: null }
+    return { known: false, id: null, unavailable: true }
   }
 }
 

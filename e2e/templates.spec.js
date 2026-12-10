@@ -94,8 +94,6 @@ test('шаблон после перезагрузки подставляет в
   await save.click()
   await expect(page.getByRole('button', { name: '+ Новый шаблон' })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: user.name }).click()
-  await enterPin(page, user.pin)
   await expect(tabbar(page)).toBeVisible()
   const saved = await page.evaluate(async (userId) => {
     const { getTemplates } = await import('/kachalka-app/src/db/repo.js')

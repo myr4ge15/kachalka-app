@@ -66,8 +66,6 @@ test('одноразовые итоги ведут в календарь мес�
   await openTab(page, 'Главная')
   await expect(page.getByRole('button', { name: /Твой месяц в цифрах/ })).toHaveCount(0)
   await page.reload()
-  await page.getByRole('button', { name: user.name }).click()
-  await enterPin(page, user.pin)
   await expect(tabbar(page)).toBeVisible()
   await expect(page.getByRole('button', { name: /Твой месяц в цифрах/ })).toHaveCount(0)
   await openTab(page, 'Прогресс')

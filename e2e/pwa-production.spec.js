@@ -55,11 +55,6 @@ test('обновление service worker на собранной PWA сохра
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   const profile = page.getByRole('button', { name: 'Открыть профиль', exact: true })
   const installed = page.locator('.version-number')
-  // После перезапуска без серверной сессии открываем сохраненный профиль по PIN.
-  await page.getByRole('button', { name: 'E2E Тестер' }).click({ timeout: 30_000 })
-  await context.setOffline(true)
-  await enterPin(page, '1234')
-  await expect(tabbar(page)).toBeVisible()
   // Обновление перезагружает документ. Читаем sessionStorage после появления
   // новой версии, внутри проверки, которая повторяется при смене контекста.
   await expect(async () => {

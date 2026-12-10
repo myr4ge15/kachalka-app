@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
 const order = []
+const grants = vi.hoisted(() => new Map())
 const gate = vi.hoisted(() => ({ promise: Promise.resolve() }))
 let authListener = null
 const restoredAuth = vi.hoisted(() => vi.fn())
@@ -26,6 +27,7 @@ vi.mock('../db/repo.js', () => ({
   setCachedName: vi.fn(async (id, name) => { order.push(`cache:${id}:${name}`) }),
 }))
 vi.mock('../db/local.js', () => ({
+  loginDb: { meta: { get: async key => grants.get(key), put: async row => grants.set(row.key, row), delete: async key => grants.delete(key) } },
   openUserDb: vi.fn(async (id) => { order.push(`open:${id}`) }),
   closeUserDb: vi.fn(() => { order.push('close') }),
 }))
@@ -44,7 +46,7 @@ function track() {
   })
 }
 
-beforeEach(() => { order.length = 0; authListener = null; gate.promise = Promise.resolve(); localStorage.clear() })
+beforeEach(() => { order.length = 0; authListener = null; gate.promise = Promise.resolve(); localStorage.clear(); grants.clear() })
 afterEach(() => vi.clearAllMocks())
 
 describe('useSession', () => {
@@ -66,6 +68,49 @@ describe('useSession', () => {
       await waitFor(() => expect(order).toContain('ready'))
       expect(result.current.user).toBeNull()
       expect(openUserDb).not.toHaveBeenCalled()
+    } finally { network.mockRestore() }
+  })
+
+  it.each([
+    [false, null, 'u1'],
+    [true, { known: false, unavailable: true }, 'u1'],
+    [true, { known: true, id: null }, null],
+    [true, { known: false, denied: true }, null],
+  ])('после PIN учитывает доступность сети и отзыв сессии (%s, %j)', async (online, identity, expected) => {
+    const first = track()
+    await act(() => first.result.current.handleLogin({ id: 'u1', name: 'Дима' }))
+    first.unmount()
+    order.length = 0
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+    try {
+      if (identity) vi.mocked(serverIdentity).mockResolvedValueOnce(identity)
+      const { result } = track()
+      await waitFor(() => expect(order).toContain('ready'))
+      expect(result.current.user?.id ?? null).toBe(expected)
+      if (!online) expect(restoredAuth).not.toHaveBeenCalled()
+      if (identity?.known || identity?.denied) expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+    } finally { network.mockRestore() }
+  })
+
+  it('смена ID или выход делают сохраненный токен непригодным для офлайн-входа', async () => {
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      const first = track()
+      await act(() => first.result.current.handleLogin({ id: 'u1', name: 'Дима' }))
+      const stored = localStorage.getItem(SESSION_KEY)
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ ...JSON.parse(stored), id: 'u2' }))
+      order.length = 0
+      const second = track()
+      await waitFor(() => expect(order).toContain('ready'))
+      expect(second.result.current.user).toBeNull()
+      second.unmount()
+      await act(() => first.result.current.handleLogout())
+      first.unmount()
+      localStorage.setItem(SESSION_KEY, stored)
+      order.length = 0
+      const third = track()
+      await waitFor(() => expect(order).toContain('ready'))
+      expect(third.result.current.user).toBeNull()
     } finally { network.mockRestore() }
   })
 
@@ -121,12 +166,12 @@ describe('useSession', () => {
     expect(result.current.user).toBeNull()
   })
 
-  it('восстановление: база открыта ДО user, в хранилище — только id', async () => {
+  it('восстановление: база открыта ДО user, старый формат получает токен без имени и роли', async () => {
     localStorage.setItem(SESSION_KEY, JSON.stringify({ id: 'u1', name: 'утекшее', role: 'admin' }))
     const { result } = track()
     await waitFor(() => expect(result.current.user).toMatchObject({ id: 'u1', name: 'Дима' }))
     expect(order).toEqual(['open:u1', 'ready'])
-    expect(JSON.parse(localStorage.getItem(SESSION_KEY))).toEqual({ id: 'u1' })
+    expect(JSON.parse(localStorage.getItem(SESSION_KEY))).toEqual({ id: 'u1', offlineToken: expect.any(String) })
     expect(reconcilePushOwner).toHaveBeenCalledWith('u1')
   })
 
@@ -135,7 +180,7 @@ describe('useSession', () => {
     await act(() => result.current.handleLogin({ id: 'u2', name: 'Саня', role: 'admin' }))
     expect(order).toEqual(['ready', 'open:u2', 'onLoggedIn'])
     expect(result.current.user).toMatchObject({ id: 'u2' })
-    expect(JSON.parse(localStorage.getItem(SESSION_KEY))).toEqual({ id: 'u2' })
+    expect(JSON.parse(localStorage.getItem(SESSION_KEY))).toEqual({ id: 'u2', offlineToken: expect.any(String) })
   })
 
   it('почтовый профиль сохраняет способ входа и восстанавливается без PIN', async () => {

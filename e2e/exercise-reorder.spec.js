@@ -120,8 +120,6 @@ test('перетаскивание за ручку → новый порядок
   await page.getByRole('button', { name: 'Отменить', exact: true }).click()
   await expect(rows).toHaveCount(2)
   await page.reload()
-  await page.getByRole('button', { name: user.name }).click()
-  await enterPin(page, user.pin)
   await page.getByRole('button', { name: 'Записать тренировку' }).click()
   await expect(rows.first()).toHaveAttribute('data-exercise-id', original[1])
   await page.getByRole('button', { name: /^Сохранить \(/ }).click()

@@ -5,7 +5,7 @@ import { logout as authLogout, getCachedProfile } from '../lib/auth.js'
 import { releasePushOnLogout, reconcilePushOwner } from '../db/push.js'
 import { resetPresence } from '../db/presence.js'
 import { getCachedUser, setCachedName } from '../db/repo.js'
-import { openUserDb, closeUserDb } from '../db/local.js'
+import { loginDb, openUserDb, closeUserDb } from '../db/local.js'
 import { readStoredUserId, hydrateProfile, isStoredEmailLogin } from '../lib/sessionProfile.js'
 import { markAppReady } from '../lib/splash.js'
 import { storageGet, storageSet, storageRemove } from '../lib/safeStorage.js'
@@ -21,11 +21,32 @@ import { storageGet, storageSet, storageRemove } from '../lib/safeStorage.js'
 // профиль лежал открыто и читался через devtools. Имя/роль восстанавливаем из
 // loginDb (ростер + офлайн-кэш PIN, см. handleLogin/restore). id переживает
 // перезапуск, как и сессия Supabase Auth (persistSession); PIN спрашивается
-// заново, если восстановление сессии недоступно.
+// заново после выхода. Последний подтвержденный PIN-вход доступен без сети.
 export const SESSION_KEY = 'gym_app_user'
 
-function storeSession(id, emailLogin) {
-  storageSet('localStorage', SESSION_KEY, JSON.stringify(emailLogin ? { id, emailLogin: true } : { id }))
+const PIN_GRANT = 'active_pin_session'
+
+function readOfflineToken(stored) {
+  try { return JSON.parse(stored)?.offlineToken } catch { return null }
+}
+
+async function persistLogin(id, emailLogin, active) {
+  const session = { id }
+  if (emailLogin) {
+    session.emailLogin = true
+    await loginDb.meta.delete(PIN_GRANT)
+  } else {
+    session.offlineToken = crypto.randomUUID()
+    await loginDb.meta.put({ key: PIN_GRANT, id, token: session.offlineToken })
+  }
+  if (!active()) return false
+  storageSet('localStorage', SESSION_KEY, JSON.stringify(session))
+  return true
+}
+
+function clearSession() {
+  storageRemove('localStorage', SESSION_KEY)
+  loginDb.meta.delete(PIN_GRANT).catch(err => recordFailure('session.forget.failed', err))
 }
 
 export function useSession(onLoggedIn) {
@@ -42,30 +63,52 @@ export function useSession(onLoggedIn) {
   // сплэш снимался по таймеру и мельком показывал экран входа, пока база открывалась.
   useEffect(() => {
     let mounted = true
-    async function restore(stored, id, current) {
+    async function restore(stored, id, current, resume) {
       const emailLogin = isStoredEmailLogin(stored)
       const active = () => mounted && current === revision.current && stored === storageGet('localStorage', SESSION_KEY)
       const online = navigator.onLine !== false
-      if (!online && !emailLogin) return
-      const { data, error } = await supabase.auth.getSession()
-      if (!active() || error || data?.session?.user?.app_metadata?.app_user_id !== id) return
-      if (online) {
-        const identity = await serverIdentity()
-        if (!active() || !identity.known || identity.id !== id) return
+      let remembered = false
+      const token = resume && !emailLogin && readOfflineToken(stored)
+      if (token) {
+        const grant = await loginDb.meta.get(PIN_GRANT)
+        if (!active()) return
+        remembered = grant?.id === id && grant.token === token
       }
+      if (online || emailLogin) {
+        const { data, error } = await supabase.auth.getSession()
+        if (!active()) return
+        const owner = data?.session?.user?.app_metadata?.app_user_id
+        if (owner && owner !== id) {
+          if (remembered) clearSession()
+          return
+        }
+        if (!remembered && (error || owner !== id)) return
+        if (online) {
+          const identity = await serverIdentity()
+          if (!active()) return
+          if (identity.known && identity.id !== id) {
+            if (remembered) clearSession()
+            return
+          }
+          if (!identity.known && !(remembered && identity.unavailable)) {
+            if (remembered && identity.denied) clearSession()
+            return
+          }
+        }
+      } else if (!remembered) return
       const [roster, cache] = await Promise.all([getCachedUser(id), getCachedProfile(id)])
       if (!active()) return
       await openUserDb(id)
       if (!active()) return
-      storeSession(id, emailLogin)
+      if (!remembered && !await persistLogin(id, emailLogin, active)) return
       setUser(hydrateProfile(id, roster, cache, emailLogin))
     }
-    function start() {
+    function start(resume) {
       const current = ++revision.current
       const stored = storageGet('localStorage', SESSION_KEY)
       const id = readStoredUserId(stored)
       if (!id) { markAppReady(); return }
-      restore(stored, id, current)
+      restore(stored, id, current, resume)
         .catch((err) => {
           recordFailure('session.restore.failed', err, id)
           console.error('Не удалось восстановить сессию:', err)
@@ -76,9 +119,10 @@ export function useSession(onLoggedIn) {
       if (event.key !== SESSION_KEY || event.oldValue === event.newValue) return
       setUser(null)
       closeUserDb()
-      start()
+      // Смена профиля в соседней вкладке требует отдельного подтверждения.
+      start(false)
     }
-    start()
+    start(true)
     window.addEventListener('storage', changed)
     return () => { mounted = false; window.removeEventListener('storage', changed) }
   }, [])
@@ -102,7 +146,7 @@ export function useSession(onLoggedIn) {
       if (event === 'SIGNED_OUT' && !logoutRef.current) {
         revision.current++
         recordDiagnostic('session.signed-out', { owner: userIdRef.current, error: true })
-        storageRemove('localStorage', SESSION_KEY)
+        clearSession()
         setUser(null)
         closeUserDb()
       }
@@ -120,7 +164,7 @@ export function useSession(onLoggedIn) {
     if (current !== revision.current) return
     await openUserDb(u.id)
     if (current !== revision.current) return
-    storeSession(u.id, u.emailLogin)
+    if (!await persistLogin(u.id, u.emailLogin, () => current === revision.current)) return
     setUser(u)
     onLoggedIn?.()
   }
@@ -143,7 +187,7 @@ export function useSession(onLoggedIn) {
       const uid = user?.id
       logoutRef.current = authLogout(uid ? () => releasePushOnLogout(uid) : undefined)
         .finally(() => { logoutRef.current = null })
-      storageRemove('localStorage', SESSION_KEY)
+      clearSession()
       resetPresence()    // чужие «в сети» следующему на этом телефоне не показываем
       setUser(null)      // сначала размонтируем экраны и их live-queries…
       closeUserDb()      // …затем закрываем персональную базу
