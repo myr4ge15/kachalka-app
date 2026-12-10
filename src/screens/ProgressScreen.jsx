@@ -9,10 +9,9 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getWorkouts } from '../db/repo.js'
 import { readGoals } from '../db/notifications.js'
-import { exerciseMetric, fmtMetricValue, fmtNum, fmtTime } from '../lib/metric.js'
+import { fmtMetricValue, fmtNum, fmtTime } from '../lib/metric.js'
 import SheetDialog from '../components/ui/SheetDialog.jsx'
 import MenuRow from '../components/ui/MenuRow.jsx'
-import PhaseTag from '../components/workout/PhaseTag.jsx'
 import { fmtCardDate, workoutStartTime } from '../lib/dates.js'
 import SetsCells from '../components/workout/SetsCells.jsx'
 import { collectExercises, buildSeries, seriesValueSpread } from '../lib/progressSeries.js'
@@ -78,13 +77,15 @@ export default function ProgressScreen({
   initialExerciseId = null,
   onConsumed,
   onOpenGoals,
+  onOpenWorkout,
+  initialView,
 }) {
   const workouts = useLiveQuery(() => getWorkouts(user.id), [user.id])
   const goals = useLiveQuery(() => readGoals(user.id), [user.id])
   const loading = workouts === undefined
 
   const list = useMemo(() => collectExercises(workouts ?? []), [workouts])
-  const [selId, setSelId] = useState(initialExerciseId)
+  const [selId, setSelId] = useState(initialExerciseId ?? initialView?.exerciseId)
 
   // Открытие из ЛК по тапу на рекорд: подхватываем переданное упражнение и сразу
   // «гасим» проброс в родителе (one-shot) — иначе progressExId залипал бы, и
@@ -123,18 +124,11 @@ export default function ProgressScreen({
   // а период лишь сужает отображаемые точки. Поэтому строим ряд целиком и
   // фильтруем результат, а не входные тренировки.
   const [diaryDay, setDiaryDay] = useState(null)
-  const [diaryId, setDiaryId] = useState(null)
-  const dayWorkouts = diaryDay ? (workouts ?? []).filter(w => localYmd(w.performed_at) === diaryDay) : []
-  const diaryWorkout = dayWorkouts.length === 1 ? dayWorkouts[0] : dayWorkouts.find(w => w.id === diaryId)
-  function closeDiary() {
-    if (diaryId && dayWorkouts.length > 1) setDiaryId(null)
-    else { setDiaryDay(null); setDiaryId(null) }
-  }
   const [ormInfo, setOrmInfo] = useState(false)
   const ormRef = useRevealFocus(ormInfo ? 'orm' : null, { block: 'nearest' }) // v8.0.1
-  const [period, setPeriod] = useState('all')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const [period, setPeriod] = useState(initialView?.period ?? 'all')
+  const [from, setFrom] = useState(initialView?.from ?? '')
+  const [to, setTo] = useState(initialView?.to ?? '')
 
   const fullData = useMemo(
     () => (selected ? buildSeries(workouts ?? [], selected.id, weighted, { distance: isDistance }) : []),
@@ -142,6 +136,11 @@ export default function ProgressScreen({
   )
   const range = useMemo(() => periodRange(period, from, to), [period, from, to])
   const data = useMemo(() => fullData.filter((p) => inRange(p.day, range)), [fullData, range])
+  const choiceIds = diaryDay && data.find(row => row.day === diaryDay)?.workoutIds
+  function openWorkout(id) {
+    setDiaryDay(null)
+    onOpenWorkout?.(id, { exerciseId: selected.id, period, from, to })
+  }
   const rows = useMemo(() => [...data].reverse(), [data])
 
   const unit = weighted ? 'кг' : isDistance ? 'км' : metric === 'time' ? 'мин:сек' : 'повт.'
@@ -221,15 +220,12 @@ export default function ProgressScreen({
   return (
     <div className="screen prog-screen">
       <h2 className="screen-title tab-title">Прогресс</h2>
-      {diaryDay && <SheetDialog title={fmtCardDate(diaryDay + 'T12:00:00')} onDismiss={closeDiary} actionLabel={diaryId && dayWorkouts.length > 1 ? 'Назад к тренировкам за день' : 'Закрыть'} swipeDown>
+      {choiceIds && <SheetDialog title={fmtCardDate(diaryDay + 'T12:00:00')} onDismiss={() => setDiaryDay(null)} swipeDown>
         <div className="sheet-scroll">
-          {diaryWorkout ? <>
-            <h3>Тренировка {workoutStartTime(diaryWorkout.performed_at)}</h3>
-            {(diaryWorkout.entries ?? []).map((e, i) => <div className="card" key={i}>
-              <strong><PhaseTag entry={e} />{e.exercise?.name}</strong>
-              <div><SetsCells metric={exerciseMetric(e.exercise)} sets={e.sets} /></div>
-            </div>)}
-          </> : dayWorkouts.map((w, i) => <MenuRow key={w.id} title={'Тренировка ' + (workoutStartTime(w.performed_at) || (i + 1))} sub={w.entries?.map(e => e.exercise?.name).filter(Boolean).join(', ')} onClick={() => setDiaryId(w.id)} />)}
+          {workouts.filter(w => choiceIds.includes(w.id)).map((w, i) => <MenuRow key={w.id}
+            title={'Тренировка ' + (workoutStartTime(w.performed_at) || (i + 1))}
+            sub={w.entries?.map(e => e.exercise?.name).filter(Boolean).join(', ')}
+            onClick={() => openWorkout(w.id)} />)}
         </div>
       </SheetDialog>}
       <p className="muted sub">
@@ -484,7 +480,7 @@ export default function ProgressScreen({
                   </div>
                   {rows.map((r) => (
                     <div key={r.day} className={`prog-row${r.isPr ? ' pr' : ''}`}>
-                      <button className="link-btn" aria-label={'Открыть тренировки за ' + fmtCardDate(r.day + 'T12:00:00')} onClick={() => setDiaryDay(r.day)}>{fmtDate(r.day)}</button>
+                      <button className="link-btn" aria-label={'Открыть тренировки за ' + fmtCardDate(r.day + 'T12:00:00')} onClick={() => r.workoutIds.length === 1 ? openWorkout(r.workoutIds[0]) : setDiaryDay(r.day)}>{fmtDate(r.day)}</button>
                       <span className="prog-sets">
                         <SetsCells metric={metric} sets={r.sets} empty="" />
                       </span>

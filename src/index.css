@@ -4165,6 +4165,10 @@ label.act.busy { opacity: .55; pointer-events: none; }
 .screen-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 12px; }
 .screen-head .screen-title { margin: 0; }
 .history-screen-head { margin-bottom: 16px; }
+.history-tools { display: flex; flex: none; gap: 8px; }
+.history-tools button[aria-expanded="true"] { color: var(--acc-2); background: var(--acc-soft); }
+.history-search { display: block; box-sizing: border-box; min-height: 44px; appearance: none; }
+.history-search + .tpl-link { margin-top: 12px; }
 .tab-title { min-height: 44px; display: flex; align-items: center; margin-top: 4px; }
 .feed-head, .history-screen-head { min-height: 44px; }
 .cal { display: flex; flex-direction: column; gap: 14px; }

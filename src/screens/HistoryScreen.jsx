@@ -78,6 +78,9 @@ function useMediaQuery(query) {
 //                        активная вкладка): открытая тренировка закрывается свайпом (v8.4.0).
 export default function HistoryScreen({
   user,
+  initialLink = null,
+  onLinkConsumed,
+  onBackToProgress,
   openNew = false,
   onOpenNewConsumed,
   openCalendar = false,
@@ -101,7 +104,12 @@ export default function HistoryScreen({
 
   const isDesktop = useMediaQuery('(min-width: 900px)')
 
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelected] = useState(initialLink?.id ?? null)
+  const [origin, setOrigin] = useState(initialLink)
+  if (origin && selected !== origin.id) setOrigin(null)
+  useEffect(() => {
+    if (initialLink) onLinkConsumed?.()
+  }, [initialLink, onLinkConsumed])
   const [finishResult, setFinishResult] = useState(null)
   const [finishTemplate, setFinishTemplate] = useState({ status: 'idle', message: null })
   // Фильтр по группе мышц (null = «Все»). Чипы строим только из реально
@@ -156,6 +164,7 @@ export default function HistoryScreen({
     fallback()
   }
   function closeSelected() {
+    if (origin) { onBackToProgress(origin.view); return }
     if (calendarReturn) {
       // Вернулись туда, откуда пришли, — в календарь. Флаг Ритма не трогаем:
       // закрытие календаря после этого по-прежнему ведет в Ритм (v6.3.5).
@@ -305,10 +314,10 @@ export default function HistoryScreen({
       <div className="screen-head history-screen-head">
         <h2 className="screen-title tab-title">Мои тренировки</h2>
         {list.length > 0 && (
-          <><button className="btn btn--sm" aria-expanded={searchOpen} onClick={() => { setSearchOpen(!searchOpen); setQuery('') }}>Поиск</button>
+          <div className="history-tools"><button className="back-btn" aria-label="Поиск" title="Поиск по упражнению" aria-expanded={searchOpen} onClick={() => { setSearchOpen(!searchOpen); setQuery('') }}><Icon name="search" size={20} /></button>
           <button className="back-btn" aria-label="Календарь тренировок" onClick={() => setCalendar({ date: null })}>
             <Icon name="calendar" size={20} />
-          </button></>
+          </button></div>
         )}
       </div>
     )
@@ -343,7 +352,7 @@ export default function HistoryScreen({
             «+ Новая тренировка» в боковой колонке (App.jsx). Своя кнопка хаба убрана,
             чтобы не дублировать. */}
 
-        {searchOpen && <input className="inp full" type="search" autoFocus={selected === null} aria-label="Поиск по упражнению" placeholder="Название упражнения" value={query} onChange={e => setQuery(e.target.value)} />}
+        {searchOpen && <input className="search history-search" type="search" autoFocus={selected === null} aria-label="Поиск по упражнению" placeholder="Название упражнения" value={query} onChange={e => setQuery(e.target.value)} />}
         <div className="menu-group tpl-link">
           {selected === null && !selectMode && <NextWorkoutPlan key={user.id} userId={user.id} workouts={list} onStart={openCopied} />}
           {!selectMode && <MenuRow icon="template" title="Шаблоны" onClick={() => setSelected('templates')} />}

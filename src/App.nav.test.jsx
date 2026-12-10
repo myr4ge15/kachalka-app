@@ -283,6 +283,20 @@ describe('App: вложенные экраны и «назад»', () => {
     }
   })
 
+  it('переходит с графика в Тренировки и восстанавливает выбранный период', async () => {
+    await boot()
+    act(() => seen.home.onOpenProgress('ex1')); await settle()
+    const view = { exerciseId: 'ex1', period: 'custom', from: '2026-11-01', to: '2026-11-30' }
+    act(() => seen.progress.onOpenWorkout('w1', view)); await settle()
+    expect(current()).toBe('history')
+    expect(seen.history.initialLink).toMatchObject({ id: 'w1', view })
+    act(() => seen.history.onLinkConsumed()); await settle()
+    expect(seen.history.initialLink).toBeNull()
+    act(() => seen.history.onBackToProgress(view)); await settle()
+    expect(current()).toBe('progress')
+    expect(seen.progress.initialView).toEqual(view)
+  })
+
   it('Главная → Восстановление → назад на Главную; Профиль → рекорд → Прогресс с упражнением', async () => {
     await boot()
     act(() => seen.home.onNavigate('freshness')); await settle()

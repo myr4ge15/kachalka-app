@@ -73,6 +73,8 @@ export function useAppNav(user) {
   const [feedRestore, setFeedRestore] = useState(null)
 
   // Упражнение, с которым открыть «Прогресс» (проброс из ЛК по тапу на рекорд).
+  const [workoutLink, setWorkoutLink] = useState(null)
+  const [progressView, setProgressView] = useState(null)
   const [progressExId, setProgressExId] = useState(null)
 
   // Интент «открой сразу новую тренировку» для хаба «Тренировки» (тот же прием,
@@ -232,6 +234,14 @@ export function useAppNav(user) {
   // goTab: тот на повторном тапе шлет `reselect`, а хаб теперь понимает его как
   // «вернись к списку» и погасил бы только что взведенный интент. Прокрутку
   // наверх делаем сами — смены вкладки, а значит и layout-эффекта, не будет.
+  function openWorkoutFromProgress(id, view) {
+    setWorkoutLink({ id, view, userId: user.id })
+    goTab('history')
+  }
+  function returnToProgress(view) {
+    setProgressView(view)
+    openProgressFor(view.exerciseId)
+  }
   function openCalendarAt(day) {
     setCalendarIntent(day ?? null)
     goTab('history')
@@ -386,6 +396,7 @@ export function useAppNav(user) {
   return {
     tab, setTab, routeAnim, contentRef, screenRef, edgeSwipeOn, setInnerNav,
     memberId, feedRestore, progressExId, setProgressExId, openNewWorkout, setOpenNewWorkout,
+    workoutLink, setWorkoutLink, progressView, setProgressView, openWorkoutFromProgress, returnToProgress,
     calendarIntent, setCalendarIntent, feedFlashId, feedThread, dismissFeedThread, feedbackFocus, openFeedback, backFromFeedback, lastMainTab,
     focusRhythm, setFocusRhythm, openSettings, setOpenSettings,
     goTab, openNotif, backFromNotif, openProgressFor, openCalendarAt, openMember, backFromMember,

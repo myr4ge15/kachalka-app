@@ -80,7 +80,8 @@ export function buildSeries(workouts, exerciseId, weighted, { distance = false }
       if (!isCurrentUnit(e, shape)) continue
       const sets = e.sets ?? []
       if (sets.length === 0) continue
-      const rec = byDay.get(day) ?? { day, sets: [] }
+      const rec = byDay.get(day) ?? { day, sets: [], workoutIds: [] }
+      if (w.id && !rec.workoutIds.includes(w.id)) rec.workoutIds.push(w.id)
       rec.sets.push(...sets)
       byDay.set(day, rec)
     }

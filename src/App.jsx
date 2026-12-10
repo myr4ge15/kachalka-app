@@ -91,6 +91,7 @@ export default function App() {
   const {
     tab, setTab, routeAnim, contentRef, screenRef, edgeSwipeOn, setInnerNav,
     memberId, progressExId, setProgressExId, openNewWorkout, setOpenNewWorkout,
+    workoutLink, setWorkoutLink, progressView, setProgressView, openWorkoutFromProgress, returnToProgress,
     calendarIntent, setCalendarIntent, feedFlashId, feedThread, dismissFeedThread, feedbackFocus, openFeedback, backFromFeedback, lastMainTab,
     focusRhythm, setFocusRhythm, openSettings, setOpenSettings,
     goTab, openNotif, backFromNotif, openProgressFor, openCalendarAt, openMember, backFromMember,
@@ -410,6 +411,9 @@ export default function App() {
               {route === 'history' && (
                 <HistoryScreen
                   user={user}
+                  initialLink={workoutLink?.userId === user.id ? workoutLink : null}
+                  onLinkConsumed={() => setWorkoutLink(null)}
+                  onBackToProgress={returnToProgress}
                   openNew={openNewWorkout}
                   onOpenNewConsumed={() => setOpenNewWorkout(false)}
                   openCalendar={calendarIntent}
@@ -433,7 +437,9 @@ export default function App() {
                 <ProgressScreen
                   user={user}
                   initialExerciseId={progressExId}
-                  onConsumed={() => setProgressExId(null)}
+                  initialView={progressView}
+                  onOpenWorkout={openWorkoutFromProgress}
+                  onConsumed={() => { setProgressExId(null); setProgressView(null) }}
                   onOpenGoals={() => goTab('profile')}
                 />
               )}

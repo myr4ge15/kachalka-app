@@ -85,6 +85,17 @@ describe('HistoryScreen', () => {
     })
   })
 
+  it('сразу открывает переданную запись и возвращает настройки графика', () => {
+    const view = { exerciseId: 'bench', period: 'month', from: '', to: '' }
+    const back = vi.fn(), consumed = vi.fn()
+    const { rerender } = render(<HistoryScreen user={user} initialLink={{ id: workout.id, view }} onLinkConsumed={consumed} onBackToProgress={back} />)
+    expect(screen.getByTestId('workout-screen')).toHaveTextContent(workout.id)
+    expect(consumed).toHaveBeenCalled()
+    rerender(<HistoryScreen user={user} onBackToProgress={back} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Назад из тренировки' }))
+    expect(back).toHaveBeenCalledWith(view)
+  })
+
   it('ищет по упражнению локально и сбрасывает пустой поиск', () => {
     render(<HistoryScreen user={user} />)
     fireEvent.click(screen.getByRole('button', { name: 'Поиск' }))

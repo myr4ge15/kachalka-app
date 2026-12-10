@@ -109,6 +109,29 @@ test('офлайн-план на телефоне открывается из и
   await expect(page.getByText(EXERCISE, { exact: true })).toBeVisible()
 })
 
+test('поиск истории занимает ширину списка на телефоне', async ({ page, context }) => {
+  await switchableOnline(context)
+  const user = await seedAndLogin(page)
+  await page.evaluate(async userId => {
+    const { db } = await import('/kachalka-app/src/db/local.js')
+    await db.workouts.put({ id: 'search-layout', user_id: userId, performed_at: new Date().toISOString(), entries: [] })
+  }, user.id)
+  await openTab(page, 'Тренировки')
+  const toggle = page.getByRole('button', { name: 'Поиск', exact: true })
+  await toggle.click()
+  const field = page.getByRole('searchbox', { name: 'Поиск по упражнению' })
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 })
+    await expect(field).toHaveCSS('font-size', '16px')
+    const box = await field.boundingBox()
+    const list = await page.locator('.tpl-link').boundingBox()
+    expect(Math.abs(box.width - list.width)).toBeLessThanOrEqual(1)
+    expect(list.y - box.y - box.height).toBeGreaterThanOrEqual(8)
+  }
+  await toggle.click()
+  await expect(field).toHaveCount(0)
+})
+
 test('строки плана на телефоне оставляют место названию и кнопке удаления', async ({ page, context }) => {
   await switchableOnline(context)
   const user = await seedAndLogin(page)

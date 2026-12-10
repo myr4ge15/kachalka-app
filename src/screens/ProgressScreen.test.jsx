@@ -41,21 +41,20 @@ const workout = {
 describe('ProgressScreen — ориентир цели', () => {
   beforeEach(() => vi.mocked(useLiveQuery).mockReset())
 
-  it('открывает за день одну запись или выбор из двух и возвращается к графику', () => {
-    const sameDay = [workout]
-    vi.mocked(useLiveQuery).mockImplementation(fn => String(fn).includes('getWorkouts') ? sameDay : [])
-    render(<ProgressScreen user={{ id: 'u1' }} />)
-    const dateButton = screen.getByRole('button', { name: /^Открыть тренировки за/ })
-    fireEvent.click(dateButton)
-    expect(screen.getByRole('dialog')).toHaveTextContent('Жим лежа')
-    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
-    sameDay.push({ ...workout, id: 'w2' })
-    fireEvent.click(dateButton)
-    fireEvent.click(screen.getAllByRole('button', { name: /^Тренировка / })[1])
-    expect(screen.getByRole('dialog')).toHaveTextContent('90×5')
-    fireEvent.click(screen.getByRole('button', { name: 'Назад к тренировкам за день' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
-    expect(dateButton).toBeVisible()
+  it.each([1, 2])('переходит к нужной записи среди %i тренировок с этим упражнением', count => {
+    const records = Array.from({ length: count }, (_, i) => ({ ...workout, id: 'w' + (i + 1) }))
+    records.push({ ...workout, id: 'other', entries: [] })
+    vi.mocked(useLiveQuery).mockImplementation(fn => String(fn).includes('getWorkouts') ? records : [])
+    const open = vi.fn()
+    render(<ProgressScreen user={{ id: 'u1' }} onOpenWorkout={open} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Открыть тренировки за/ }))
+    if (count > 1) {
+      const choices = screen.getAllByRole('button', { name: /^Тренировка / })
+      expect(choices).toHaveLength(count)
+      fireEvent.click(choices[count - 1])
+    }
+    expect(open).toHaveBeenCalledWith('w' + count, { exerciseId: 'bench', period: 'all', from: '', to: '' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
   it('показывает разрыв до активной цели и открывает ее', () => {
     vi.mocked(useLiveQuery)
