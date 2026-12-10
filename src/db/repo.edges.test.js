@@ -275,7 +275,10 @@ describe('cleanEntries: что запишется — то и посчитано
     const [row] = await saved(entries)
 
     expect(row.sets).toEqual([{ weight: 50, reps: 5 }])
-    expect(countSavable(entries)).toEqual({ sets: 1, skipped: 4, missingWeights: 0 })
+    expect(countSavable(entries)).toEqual({
+      sets: 1, skipped: 4, missingWeights: 0,
+      firstIssue: { exercise: bench, index: 1, field: 'weight', metric: 'weight' },
+    })
   })
 
   it('десятичная запятая, границы и пробелы — как у savableSet', async () => {

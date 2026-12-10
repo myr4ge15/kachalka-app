@@ -31,7 +31,10 @@ describe('шаблоны: запись и очередь', () => {
     const item = (await getTemplate(id)).exercises[0]
     const sets = setsFromTemplate(bench, item, [{ metric: 'weight', sets: [{ weight: 45, reps: 8 }] }])
     expect(sets.map(set => set.weight)).toEqual([45, '', 0])
-    expect(countSavable([{ exercise: bench, sets }])).toEqual({ sets: 2, skipped: 1, missingWeights: 1 })
+    expect(countSavable([{ exercise: bench, sets }])).toEqual({
+      sets: 2, skipped: 1, missingWeights: 1,
+      firstIssue: { exercise: bench, index: 1, field: 'weight', metric: 'weight' },
+    })
     sets[1].weight = '40'
     expect(countSavable([{ exercise: bench, sets }]).sets).toBe(3)
   })
