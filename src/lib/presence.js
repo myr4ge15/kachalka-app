@@ -1,13 +1,12 @@
 // «В сети» и «был(а) …» (v8.6.0, обращения fb_34573163 и fb_d3fe3a5c). Чистая логика:
 // отметка «открыл приложение» → статус для профиля друга и точка на аватарке.
-// Отметку шлет каждое устройство при запуске, возврате в приложение и раз в пару
-// минут, пока оно на экране (db/presence.js); сервер пишет ее не чаще раза в минуту
-// (supabase/presence.sql). Поэтому «в сети» — была отметка за последние 5 минут.
+// Старые клиенты сообщают только время визита. Новые получают также срок действия статуса.
 
 export const ONLINE_MS = 5 * 60 * 1000
 
 export function isOnline(lastSeen, now = Date.now()) {
   if (!lastSeen) return false
+  if (typeof lastSeen === 'object' && 'onlineUntil' in lastSeen) return now < lastSeen.onlineUntil
   const t = new Date(lastSeen).getTime()
   return Number.isFinite(t) && now - t < ONLINE_MS
 }
@@ -26,12 +25,13 @@ export function wasVerb(sex) {
 // или сервер без presence.sql): лучше промолчать, чем написать «давно».
 export function presenceLabel(lastSeen, { sex = null, now = Date.now() } = {}) {
   if (!lastSeen) return null
-  const seen = new Date(lastSeen)
+  const seen = new Date(lastSeen.lastSeen ?? lastSeen)
   const t = seen.getTime()
   if (!Number.isFinite(t)) return null
-  if (now - t < ONLINE_MS) return 'в сети'
+  if (isOnline(lastSeen, now)) return 'в сети'
   const verb = wasVerb(sex)
   const mins = Math.floor((now - t) / 60000)
+  if (mins < 1) return `${verb} только что`
   if (mins < 60) return `${verb} ${mins} мин назад`
   const nowD = new Date(now)
   const day = startOfDay(nowD)

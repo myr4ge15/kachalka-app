@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const rpc = vi.fn()
 const hasSession = vi.fn()
 vi.mock('./supabase.js', () => ({ supabase: { rpc: (...a) => rpc(...a) }, hasSession: (...a) => hasSession(...a) }))
-const { touchPresence, refreshPresence, getPresence, subscribePresence, resetPresence, TOUCH_EVERY_MS, FETCH_EVERY_MS } =
+const { markPresenceTab, touchPresence, refreshPresence, getPresence, subscribePresence, resetPresence, TOUCH_EVERY_MS, FETCH_EVERY_MS } =
   await import('./presence.js')
 
 beforeEach(() => {
@@ -47,17 +47,17 @@ describe('refreshPresence', () => {
     const seen = vi.fn()
     const off = subscribePresence(seen)
     await refreshPresence('me', { now: 1 })
-    expect(rpc).toHaveBeenCalledWith('presence_visible')
+    expect(rpc).toHaveBeenCalledWith('presence_visible_now')
     expect(getPresence().get('a')).toBe('t1')
     expect(seen).toHaveBeenCalledTimes(1)
     off()
   })
 
-  it('не чаще раза в минуту; параллельные вызовы — один запрос', async () => {
+  it('раз в четыре секунды; параллельные вызовы — один запрос', async () => {
     rpc.mockResolvedValue({ data: [], error: null })
     await Promise.all([refreshPresence('me', { now: 1 }), refreshPresence('me', { now: 1 })])
     expect(rpc).toHaveBeenCalledTimes(1)
-    await refreshPresence('me', { now: 1 + 10_000 })
+    await refreshPresence('me', { now: 1 + 1000 })
     expect(rpc).toHaveBeenCalledTimes(1)
     await refreshPresence('me', { now: 1 + FETCH_EVERY_MS })
     expect(rpc).toHaveBeenCalledTimes(2)
@@ -77,4 +77,37 @@ describe('refreshPresence', () => {
     resetPresence()
     expect(getPresence().size).toBe(0)
   })
+})
+
+it('передает состояние конкретной вкладки только для своей сессии', async () => {
+  await markPresenceTab('u1', 'tab', 2, false)
+  expect(rpc).toHaveBeenCalledWith('set_presence_tab', {
+    p_user: 'u1', p_tab: 'tab', p_revision: 2, p_visible: false,
+  })
+  hasSession.mockResolvedValue(false)
+  await markPresenceTab('u1', 'tab', 3, true)
+  vi.stubGlobal('navigator', { onLine: false })
+  await markPresenceTab('u1', 'tab', 4, true)
+  expect(rpc).toHaveBeenCalledTimes(1)
+})
+
+it('истекшая отметка гаснет даже при обрыве сети наблюдателя', async () => {
+  rpc.mockResolvedValue({ data: [{ user_id: 'a', last_seen_at: 't', online_ms: 400 }], error: null })
+  await refreshPresence('me', { now: 100 })
+  expect(getPresence().get('a')).toEqual({ lastSeen: 't', onlineUntil: 500 })
+  vi.stubGlobal('navigator', { onLine: false })
+  await refreshPresence('me', { now: 501 })
+  expect(getPresence().get('a').onlineUntil).toBe(0)
+})
+
+it('до обновления сервера читает и отправляет прежние отметки', async () => {
+  rpc.mockResolvedValueOnce({ error: { code: 'PGRST202' } }).mockResolvedValue({ data: [] })
+  await refreshPresence('me')
+  expect(rpc).toHaveBeenLastCalledWith('presence_visible')
+  await markPresenceTab('me', 'tab', 1, true)
+  expect(rpc).toHaveBeenLastCalledWith('touch_my_presence')
+  resetPresence()
+  rpc.mockResolvedValueOnce({ error: { code: 'PGRST202' } })
+  await markPresenceTab('me', 'tab', 2, false)
+  expect(rpc).toHaveBeenLastCalledWith('set_presence_tab', expect.any(Object))
 })

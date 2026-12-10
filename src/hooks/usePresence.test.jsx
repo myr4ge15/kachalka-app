@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { usePresence, usePresenceHeartbeat, useRosterSex } from './usePresence.js'
-import { refreshPresence, touchPresence } from '../db/presence.js'
+import { refreshPresence, markPresenceTab } from '../db/presence.js'
 import { touchDomainMigration } from '../db/domainMigrationStatus.js'
 import { getUsers } from '../db/repo.js'
 vi.mock('../db/domainMigrationStatus.js', () => ({ touchDomainMigration: vi.fn() }))
@@ -16,8 +16,9 @@ vi.mock('../db/presence.js', () => ({
   getPresence: () => SNAP,
   subscribePresence: () => () => {},
   refreshPresence: vi.fn(),
-  touchPresence: vi.fn(),
-  FETCH_EVERY_MS: 60_000,
+  markPresenceTab: vi.fn(),
+  FETCH_EVERY_MS: 4000,
+  TAB_HEARTBEAT_MS: 10_000,
   TOUCH_EVERY_MS: 120_000,
 }))
 vi.mock('../db/repo.js', () => ({ getUsers: vi.fn() }))
@@ -38,21 +39,22 @@ const setHidden = (v) => { hidden = v; document.dispatchEvent(new Event('visibil
 describe('usePresenceHeartbeat', () => {
   it('сразу и по таймеру; свернуто — молчит; вернулись и «снова онлайн» — сразу', () => {
     const { unmount } = renderHook(() => usePresenceHeartbeat('me'))
-    expect(touchPresence).toHaveBeenCalledTimes(1)
-    vi.advanceTimersByTime(120_000)
-    expect(touchPresence).toHaveBeenCalledTimes(2)
+    const tab = markPresenceTab.mock.calls[0][1]
+    expect(markPresenceTab).toHaveBeenLastCalledWith('me', tab, 1, true)
+    vi.advanceTimersByTime(10_000)
+    expect(markPresenceTab).toHaveBeenLastCalledWith('me', tab, 2, true)
     setHidden(true)
-    vi.advanceTimersByTime(600_000)
-    expect(touchPresence).toHaveBeenCalledTimes(2)
+    window.dispatchEvent(new Event('pagehide'))
+    vi.advanceTimersByTime(120_000)
+    expect(markPresenceTab).toHaveBeenCalledTimes(3)
+    expect(markPresenceTab).toHaveBeenLastCalledWith('me', tab, 3, false)
     setHidden(false)
-    expect(touchPresence).toHaveBeenCalledTimes(3)
     window.dispatchEvent(new Event('online'))
-    expect(touchPresence).toHaveBeenCalledTimes(4)
+    expect(markPresenceTab).toHaveBeenLastCalledWith('me', tab, 5, true)
     unmount()
-    vi.advanceTimersByTime(600_000)
-    window.dispatchEvent(new Event('online'))
-    expect(touchPresence).toHaveBeenCalledTimes(4) // после ухода — ни таймера, ни слушателей
-    expect(touchDomainMigration).toHaveBeenCalledTimes(4)
+    vi.advanceTimersByTime(120_000)
+    expect(markPresenceTab).toHaveBeenLastCalledWith('me', tab, 6, false)
+    expect(touchDomainMigration).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -61,7 +63,7 @@ describe('usePresence / useRosterSex', () => {
     const { result } = renderHook(() => usePresence('me'))
     expect(result.current.get('u1')).toBe('2026-10-20T10:00:00Z')
     expect(refreshPresence).toHaveBeenCalledWith('me')
-    vi.advanceTimersByTime(60_000)
+    vi.advanceTimersByTime(4000)
     expect(refreshPresence).toHaveBeenCalledTimes(2)
   })
   it('пол — только у кого задан', () => {

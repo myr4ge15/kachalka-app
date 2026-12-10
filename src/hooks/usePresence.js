@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { newId } from '../db/local.js'
 import { getUsers } from '../db/repo.js'
-import { getPresence, refreshPresence, subscribePresence, touchPresence, FETCH_EVERY_MS, TOUCH_EVERY_MS } from '../db/presence.js'
+import { getPresence, refreshPresence, subscribePresence, markPresenceTab, TAB_HEARTBEAT_MS, FETCH_EVERY_MS, TOUCH_EVERY_MS } from '../db/presence.js'
 import { touchDomainMigration } from '../db/domainMigrationStatus.js'
 
 // Пока приложение на экране — раз в period зовем fn; при возврате в приложение и
@@ -27,7 +28,39 @@ function useWhileVisible(fn, period, deps) {
 
 // «Я тут» (v8.6.0): App ставит один раз на вошедшего.
 export function usePresenceHeartbeat(userId) {
-  useWhileVisible(() => { touchPresence(userId); touchDomainMigration(userId) }, TOUCH_EVERY_MS, [userId])
+  useWhileVisible(() => touchDomainMigration(userId), TOUCH_EVERY_MS, [userId])
+  useEffect(() => {
+    if (!userId) return
+    const tab = newId()
+    let revision = 0
+    let timer
+    let active = false
+    const mark = visible => { void markPresenceTab(userId, tab, ++revision, visible) }
+    const hide = () => {
+      clearInterval(timer)
+      if (active) mark(false)
+      active = false
+    }
+    const resume = () => {
+      if (document.hidden) { hide(); return }
+      clearInterval(timer)
+      active = true
+      mark(true)
+      timer = setInterval(() => mark(true), TAB_HEARTBEAT_MS)
+    }
+    resume()
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('pagehide', hide)
+    window.addEventListener('pageshow', resume)
+    window.addEventListener('online', resume)
+    return () => {
+      hide()
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', resume)
+      window.removeEventListener('online', resume)
+    }
+  }, [userId])
 }
 
 // Отметки видимых участников — Map(userId → last_seen_at). Экраны с аватарками друзей.

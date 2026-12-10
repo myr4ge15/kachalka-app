@@ -15,6 +15,12 @@ describe('presence', () => {
     expect(presenceLabel(ago(30 * 1000), { now: NOW })).toBe('в сети')
   })
 
+  it('точка гаснет при уходе с последней вкладки', () => {
+    const signal = { lastSeen: ago(2000), onlineUntil: NOW + 2000 }
+    expect(presenceLabel(signal, { now: NOW })).toBe('в сети')
+    expect(presenceLabel(signal, { sex: 'm', now: NOW + 2000 })).toBe('был только что')
+  })
+
   it('глагол по полу', () => {
     expect(wasVerb('m')).toBe('был')
     expect(wasVerb('f')).toBe('была')
