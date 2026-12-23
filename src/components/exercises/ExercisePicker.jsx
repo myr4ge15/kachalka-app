@@ -66,6 +66,18 @@ export default function ExercisePicker({
 
   const viewSwitch = viewKey && (
     <div className="seg picker-view" role="group" aria-label="Вид списка упражнений">
+      {/* В iOS смешивание со слоем прокрутки оставляло черный квадрат.
+          Переводим яркость самого рисунка в прозрачность до компоновки слоев. */}
+      {pictures && <svg width="0" height="0" className="picker-filter" aria-hidden="true">
+        <defs>
+          <filter id={pickerId + '-ink'} colorInterpolationFilters="sRGB" x="0%" y="0%" width="100%" height="100%">
+            <feColorMatrix type="matrix" values="0 0 0 0 1
+                                                 0 0 0 0 1
+                                                 0 0 0 0 1
+                                                 -1.7 0 0 1.7 0" />
+          </filter>
+        </defs>
+      </svg>}
       {['list', 'image'].map(icon => {
         const illustrated = icon === 'image'
         const label = illustrated ? 'С картинками' : 'Список'
@@ -524,6 +536,7 @@ export default function ExercisePicker({
         </div>
 
         <div className="picker-list" ref={listRef} data-sheet-bounce=""
+          style={pictures ? { '--picker-ink': `url("#${pickerId}-ink")` } : undefined}
           onMouseDown={(event) => {
             // Сначала доставляем нажатие в строку. Иначе blur перестроит короткий
             // лист между нажатием и отпусканием, и тап попадёт мимо упражнения.

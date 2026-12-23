@@ -244,6 +244,48 @@ test('вход → запись тренировки → она в истори�
   expect(hits).toEqual([null, null, 1])
 })
 
+test('миниатюры PNG и SVG имеют фон списка и видимые линии', async ({ page, context }) => {
+  await switchableOnline(context)
+  await seedAndLogin(page)
+  const names = ['Тяга верхнего блока', 'Сведения в кроссовере', 'Жим лежа на наклонной скамье']
+  await page.evaluate(async exercises => {
+    const { db } = await import('/kachalka-app/src/db/local.js')
+    await db.exercises.bulkPut(exercises.map((name, i) => ({
+      id: 'thumb-' + i, name, muscle_group: i ? 'грудь' : 'спина', metric: 'weight',
+    })))
+  }, names)
+  await openTab(page, 'Тренировки')
+  await page.getByRole('button', { name: 'Записать тренировку' }).click()
+  await page.getByRole('button', { name: 'Добавить упражнение' }).click()
+  await page.getByRole('button', { name: 'С картинками' }).click()
+  for (const name of names) {
+    const img = page.getByRole('button', { name: 'Как выполнять: ' + name }).locator('img')
+    await img.scrollIntoViewIfNeeded()
+    await img.evaluate(el => el.decode())
+    const png = await img.screenshot({ scale: 'css', animations: 'disabled' })
+    const pixels = await page.evaluate(async base64 => {
+      const shot = new Image()
+      shot.src = 'data:image/png;base64,' + base64
+      await shot.decode()
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(shot, 0, 0)
+      const rgba = ctx.getImageData(0, 0, shot.width, shot.height).data
+      const bg = getComputedStyle(document.querySelector('.sheet--picker')).backgroundColor.match(/\d+/g).map(Number)
+      let paper = 0
+      let ink = 0
+      for (let i = 0; i < rgba.length; i += 4) {
+        if (bg.every((v, c) => Math.abs(rgba[i + c] - v) < 6)) paper++
+        if (rgba[i] > 100) ink++
+      }
+      return { background: paper / (rgba.length / 4), ink }
+    }, png.toString('base64'))
+    expect(pixels.background, name).toBeGreaterThan(0.5)
+    expect(pixels.ink, name).toBeGreaterThan(20)
+  }
+  await page.screenshot({ path: 'desk-previews/fb_d34c8f34.png' })
+})
+
 test('личные достижения выделяют упражнение у полученного значка и цели', async ({ page, context }) => {
   await switchableOnline(context)
   await context.route(/supabase\.co/, route => route.abort())

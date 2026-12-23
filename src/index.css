@@ -1535,9 +1535,10 @@ button.picker-star { cursor: pointer; }
 .picker-pictures .picker-row > :is(.technique-btn, .technique-slot) {
   grid-template-columns: minmax(0, 1fr); width: clamp(52px, 17.8vw, 64px); min-height: 68px; margin-right: 8px;
 }
+.picker-filter { position: absolute; }
 .picker-thumb {
   width: 100%; height: clamp(52px, 17.8vw, 64px); object-fit: contain; padding: 2px; background: var(--media-paper);
-  filter: invert(1) brightness(1.7); mix-blend-mode: screen;
+  filter: var(--picker-ink);
 }
 .picker-pictures label.picker-item--muscles { row-gap: 4px; }
 .picker-pictures label.picker-item--muscles > .picker-muscles-line { grid-column: 1 / -1; }
