@@ -423,6 +423,7 @@ export default function TemplateEditor({ user, templateId, onBack, backGuardRef 
       {/* onCreate: владелец нового упражнения — вошедший (см. WorkoutScreen). */}
       {picker && (
         <ExercisePicker
+          userId={user.id}
           exercises={exercises}
           techniqueSlugOf={techniqueSlugFor}
           favorites={favorites}

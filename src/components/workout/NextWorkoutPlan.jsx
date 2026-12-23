@@ -75,11 +75,11 @@ export default function NextWorkoutPlan({ userId, workouts, onStart }) {
         </button></div>
       </>}
     </SheetDialog>}
-    {picking && <ExercisePicker exercises={exercises} title="Упражнения для плана" selectMany
+    {picking && <ExercisePicker userId={userId} exercises={exercises} title="Упражнения для плана" selectMany
       usage={usage} favorites={favorites}
       techniqueSlugOf={techniqueSlugFor} techniqueAtName
       onPick={ex => add([ex])} onPickMany={add} onClose={() => setPicking(false)} />}
-    {importing && <PlanImport catalog={exercises} workouts={workouts} replacing={plan.length > 0}
+    {importing && <PlanImport userId={userId} catalog={exercises} workouts={workouts} replacing={plan.length > 0}
       onClose={() => setImporting(false)} onSave={(items, meta) => { save(items, meta); setImporting(false) }} />}
   </>
 }

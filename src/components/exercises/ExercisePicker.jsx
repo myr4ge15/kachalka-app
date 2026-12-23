@@ -1,5 +1,5 @@
 import { EXERCISE_NAME_MAX, exerciseNameProblem } from '../../lib/text.js'
-import { Fragment, useState, useMemo, useDeferredValue, useLayoutEffect, useRef, useId } from 'react'
+import { Fragment, useState, useMemo, useEffect, useDeferredValue, useLayoutEffect, useRef, useId } from 'react'
 import { findSimilar, findExactDuplicate } from '../../lib/similar.js'
 import { searchExercises } from '../../lib/exerciseSearch.js'
 import { submusclesOf, secondaryOptionsFor, labelOf, majorOf, defaultSubmuscleFor, isKnownSub, isNonMuscleSub, isNonMuscleGroup } from '../../lib/muscles.js'
@@ -10,7 +10,9 @@ import { useFieldViewport } from '../../hooks/useFieldViewport.js'
 import ExerciseScanner from './ExerciseScanner.jsx'
 import ExerciseVoice from './ExerciseVoice.jsx'
 import { VOICE_ENABLED } from '../../lib/features.js'
-import TechniqueSheet, { TechniqueButton, TitleWithTechnique } from './TechniqueSheet.jsx'
+import { techniqueSlugFor } from '../../lib/technique.js'
+import { storageGet, storageSet } from '../../lib/safeStorage.js'
+import TechniqueSheet, { loadTechnique, TechniqueButton, TitleWithTechnique } from './TechniqueSheet.jsx'
 import Icon from '../ui/Icon.jsx'
 
 // Канонические группы мышц из ТЗ (Приложение A / п. 3.2). К ним добавляем
@@ -33,6 +35,7 @@ const BASE_GROUPS = ['грудь', 'спина', 'ноги', 'плечи', 'би
 // остается смонтированным — поиск, группа, прокрутка и фокус не теряются.
 export default function ExercisePicker({
   exercises,
+  userId,
   usage = { recent: [], frequent: [] },
   favorites,
   onToggleFavorite,
@@ -47,6 +50,36 @@ export default function ExercisePicker({
   replacing = false, // замена упражнения: подписи «Заменить», а не «добавить» (UI-ревью 23.10)
 }) {
   const pickerId = useId()
+  const viewKey = userId ? 'gym_app_picker_view_' + userId : null
+  const [pictures, setPictures] = useState(() => Boolean(viewKey && storageGet('localStorage', viewKey) === 'pictures'))
+  // При импорте плана в обычном списке нет кнопок техники.
+  const slugOf = techniqueSlugOf ?? (pictures ? techniqueSlugFor : null)
+  const [cards, setCards] = useState(null)
+  useEffect(() => {
+    if (!pictures || cards) return
+    let alive = true
+    loadTechnique().then(mod => {
+      if (alive) setCards(mod.TECHNIQUE)
+    }).catch(() => { /* Кнопки подсказок остаются доступны без рисунков. */ })
+    return () => { alive = false }
+  }, [pictures, cards])
+
+  const viewSwitch = viewKey && (
+    <div className="seg picker-view" role="group" aria-label="Вид списка упражнений">
+      {['list', 'image'].map(icon => {
+        const illustrated = icon === 'image'
+        const label = illustrated ? 'С картинками' : 'Список'
+        return <button key={icon} type="button" className={'seg-item' + (pictures === illustrated ? ' on' : '')}
+          title={label} aria-label={label} aria-pressed={pictures === illustrated}
+          onClick={() => {
+            setPictures(illustrated)
+            storageSet('localStorage', viewKey, illustrated ? 'pictures' : 'list')
+          }}>
+          <Icon name={icon} />
+        </button>
+      })}
+    </div>
+  )
   const [selected, setSelected] = useState([])
   const batch = selectMany && !replacing && Boolean(onPickMany)
   function finish(extra) {
@@ -189,8 +222,8 @@ export default function ExercisePicker({
           .map(labelOf)
       : []
     const descriptionIds = [muscleGroup && primaryId, secondary.length > 0 && secondaryId].filter(Boolean).join(' ')
-    const slug = techniqueSlugOf?.(e) ?? null
-    const inline = batch && techniqueAtName
+    const slug = slugOf?.(e) ?? null
+    const inline = batch && techniqueAtName && !pictures
     const Item = inline ? 'div' : batch ? 'label' : 'button'
     const item = (
       <Item {...(batch ? {} : { type: 'button', onClick: () => onPick(e) })} className={`picker-item picker-item--muscles${inline ? ' picker-item--inline-technique' : ''}`}
@@ -215,8 +248,8 @@ export default function ExercisePicker({
     )
     // «i» — слева от названия (v8.0.0). Когда подсказки в пикере включены, у строк
     // без подсказки на ее месте пустое место: названия стоят ровной колонкой.
-    const info = inline || !techniqueSlugOf ? null : slug ? (
-      <TechniqueButton name={e.name} onClick={() => setTechnique({ slug, name: e.name })} />
+    const info = inline || !slugOf ? null : slug ? (
+      <TechniqueButton frame={pictures ? cards?.[slug]?.frames[0] : undefined} name={e.name} onClick={() => setTechnique({ slug, name: e.name })} />
     ) : <span className="technique-slot" aria-hidden="true" />
     const on = favSet.has(String(e.id))
     if (!on && !onToggleFavorite) {
@@ -444,7 +477,7 @@ export default function ExercisePicker({
   // ---------------------------- список/поиск --------------------------------
   return (
     <>
-    <SheetDialog title={title} onDismiss={onClose} swipeBack swipeDown className="sheet--picker">
+    <SheetDialog title={title} onDismiss={onClose} swipeBack swipeDown headerActions={viewSwitch} className={pictures ? "sheet--picker picker-pictures" : "sheet--picker"}>
         {/* Без автофокуса (v6.12.0): клавиатура закрывала пол-экрана справочника, а
             чаще упражнение выбирают из списка или чипом группы, а не поиском.
             Нужен поиск — один тап по полю. */}

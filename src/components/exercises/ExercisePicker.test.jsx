@@ -238,6 +238,41 @@ describe('ExercisePicker — позиция списка (v7.1.7)', () => {
 describe('ExercisePicker — подсказка «Как выполнять» (v8.0.0)', () => {
   const slugOf = (e) => (e.id === 'pulldown' ? 'lat-pulldown' : null)
 
+  it('запоминает вид отдельно для каждой учетки и возвращает подсказку при ошибке картинки', async () => {
+    const open = userId => render(<ExercisePicker exercises={CATALOG} userId={userId}
+      techniqueSlugOf={slugOf} onPick={vi.fn()} onClose={vi.fn()} />)
+    const mode = name => screen.getByRole('button', { name })
+    const first = open('alice')
+    expect(mode('Список')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(mode('С картинками'))
+    const image = await screen.findByAltText('')
+    expect(image).toHaveAttribute('src', expect.stringContaining('lat-pulldown-1.png?v=2'))
+    fireEvent.error(image)
+    expect(mode('Как выполнять: Тяга верхнего блока').querySelector('svg')).toBeTruthy()
+    first.unmount()
+    const other = open('bob')
+    expect(mode('Список')).toHaveAttribute('aria-pressed', 'true')
+    other.unmount()
+    const again = open('alice')
+    expect(await screen.findByAltText('')).toBeInTheDocument()
+    fireEvent.click(mode('Список'))
+    expect(screen.queryByAltText('')).toBeNull()
+    again.unmount()
+    open('alice')
+    expect(mode('Список')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('при импорте сохраняет поиск и показывает кадр только в режиме с картинками', async () => {
+    const { search, onPick } = renderPicker({ userId: 'import-user' })
+    type(search, 'гантелей')
+    expect(screen.queryByRole('button', { name: /Как выполнять/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'С картинками' }))
+    expect(await screen.findByAltText('')).toHaveAttribute('src', expect.stringContaining('seated-dumbbell-press-1.png'))
+    expect(search).toHaveValue('гантелей')
+    fireEvent.click(screen.getByRole('button', { name: 'Жим гантелей сидя' }))
+    expect(onPick).toHaveBeenCalledWith(CATALOG[2])
+  })
+
   it('без techniqueSlugOf кнопок «i» нет', () => {
     renderPicker()
     expect(screen.queryByRole('button', { name: /Как выполнять/ })).toBeNull()

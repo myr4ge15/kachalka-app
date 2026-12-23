@@ -53,6 +53,7 @@ function syncInert() {
 // на всех тач-устройствах), сверху — «ручка»-подсказка жеста.
 export default function SheetDialog({
   title,
+  headerActions,
   actionLabel = 'закрыть',
   onDismiss,
   dismissDisabled = false,
@@ -178,6 +179,7 @@ export default function SheetDialog({
         {swipeDown && <div className="sheet-grab" aria-hidden="true" />}
         <div className="sheet-head">
           <strong id={titleId}>{title}</strong>
+          {headerActions}
           {/* actionLabel = null — без кнопки в шапке: лист закрывается только своими кнопками (v7.5.0). */}
           {actionLabel !== null && (
             <button className="link-btn" disabled={dismissDisabled} onClick={dismiss}>

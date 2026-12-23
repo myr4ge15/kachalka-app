@@ -235,7 +235,8 @@ export function TitleWithTechnique({ name, onTechnique, className = 'exercise-na
   )
 }
 
-export function TechniqueButton({ name, onClick, className = '' }) {
+export function TechniqueButton({ name, onClick, className = '', frame }) {
+  const [failed, setFailed] = useState(null)
   return (
     <button
       type="button"
@@ -245,10 +246,14 @@ export function TechniqueButton({ name, onClick, className = '' }) {
       data-no-sort=""
       onClick={onClick}
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"
+      {frame && failed !== frame.file ? (
+        <img className="picker-thumb" loading="lazy" decoding="async" alt=""
+          src={techniqueFrameUrl(frame.file, import.meta.env.BASE_URL, frame.revision)}
+          onError={() => setFailed(frame.file)} />
+      ) : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"
         strokeLinecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.6v.2" />
-      </svg>
+      </svg>}
     </button>
   )
 }

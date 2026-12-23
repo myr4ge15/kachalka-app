@@ -774,6 +774,7 @@ export default function WorkoutScreen({ user, workoutId = null, onBack, onSaved,
           и то же (баг «Мои упражнения одинаковые у разных людей»). */}
       {pickerOpen && (
         <ExercisePicker
+          userId={user.id}
           exercises={exercises}
           usage={exerciseUsage}
           favorites={favorites}

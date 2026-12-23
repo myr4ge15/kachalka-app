@@ -7,7 +7,7 @@ import { checkLastWorkout } from '../../lib/planImport/catalog.js'
 import { IS_BETA } from '../../lib/appVersion.js'
 import { acceptsTargets, describeTarget, matchExercise } from '../../lib/planImport/draft.js'
 
-export default function PlanImport({ catalog, workouts, replacing, onSave, onClose }) {
+export default function PlanImport({ userId, catalog, workouts, replacing, onSave, onClose }) {
   const [source, setSource] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -75,7 +75,7 @@ export default function PlanImport({ catalog, workouts, replacing, onSave, onClo
         <button className="btn primary" disabled={!ready} onClick={save}>{replacing ? 'Заменить текущий план' : 'Сохранить план'}</button>
       </> : <button className="btn primary" disabled={!source.trim()} onClick={preview}>Разобрать план</button>}</div>
     </SheetDialog>
-    {picking !== null && <ExercisePicker exercises={catalog.filter(ex => acceptsTargets(ex, items[picking]))}
+    {picking !== null && <ExercisePicker userId={userId} exercises={catalog.filter(ex => acceptsTargets(ex, items[picking]))}
       title={'Выбрать для «' + items[picking].name + '»'} onClose={() => setPicking(null)} onPick={ex => choose(picking, ex.id)} />}
   </>
 }
