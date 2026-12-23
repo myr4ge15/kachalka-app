@@ -92,7 +92,10 @@ test('вход → запись тренировки → она в истори�
   await expect(page.locator('.exercise-card--compact')).toContainText(EXERCISE)
 
   const pullupSet = page.locator('.exercise-card--active .set-row')
-  // v6.16.0: у упражнений с весом тела есть и колонка «±кг» (v7.2.0: минус — помощь) — пустая, без доп. веса.
+  // Из предыдущей тренировки подставилась помощь. Сейчас те же 10 раз без нее.
+  const assistance = pullupSet.getByLabel('Доп. вес, подход 1')
+  await assistance.clear()
+  await expect(assistance).toHaveValue('')
   await pullupSet.getByLabel(/^Повторения/).fill('10')
 
   await page.locator('.exercise-card--compact .exercise-compact-toggle').click()
