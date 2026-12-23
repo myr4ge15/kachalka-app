@@ -30,7 +30,7 @@ import { captureSource, clearPending } from './lib/joinRequest.js'
 import Toast from './components/ui/Toast.jsx'
 import AddFab from './components/workout/AddFab.jsx'
 import { AvatarPic } from './components/ui/Avatar.jsx'
-import { useAvatarUrl } from './hooks/useAvatarUrl.js'
+import { MyAvatarContext, useAvatarUrl } from './hooks/useAvatarUrl.js'
 import ScreenSkeleton from './components/app/ScreenSkeleton.jsx'
 import ErrorBoundary from './components/app/ErrorBoundary.jsx'
 import { lazyScreen } from './components/app/lazyScreen.jsx'
@@ -220,7 +220,8 @@ export default function App() {
     [user?.id]
   )
 
-  const myAvatarUrl = useAvatarUrl(myCached?.id === user?.id ? myCached?.avatar_url : null)
+  const myAvatarSource = myCached?.id === user?.id ? myCached?.avatar_url : null
+  const myAvatarUrl = useAvatarUrl(myAvatarSource)
 
   // Имя сменили извне (админка/другое устройство) — pull обновил кэш login_users
   // (getCachedUser), но локальная сессия (localStorage) держит старое имя, из-за
@@ -429,7 +430,11 @@ export default function App() {
                 />
 
               )}
-              {route === 'feed' && <FeedScreen user={user} onOpenMember={openMember} flashId={feedFlashId} thread={feedThread} onDismissThread={dismissFeedThread} onOpenCircle={() => goTab('circle')} onOpenFriends={() => goTab('friends')} />}
+              {route === 'feed' && (
+                <MyAvatarContext value={{ source: myAvatarSource, image: myAvatarUrl }}>
+                  <FeedScreen user={user} onOpenMember={openMember} flashId={feedFlashId} thread={feedThread} onDismissThread={dismissFeedThread} onOpenCircle={() => goTab('circle')} onOpenFriends={() => goTab('friends')} />
+                </MyAvatarContext>
+              )}
               {route === 'member' && memberId && (
                 <MemberScreen user={user} memberId={memberId} onBack={backFromMember} onOpenMember={openMember} />
               )}

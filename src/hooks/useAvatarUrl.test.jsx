@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useAvatarUrl } from './useAvatarUrl.js'
+import { MyAvatarContext, useAvatarUrl } from './useAvatarUrl.js'
 
 const auth = vi.hoisted(() => ({ change: null, download: vi.fn(), unsubscribe: vi.fn() }))
 vi.mock('../lib/appVersion.js', () => ({ IS_BETA: true }))
@@ -38,6 +38,47 @@ it('cancels a queued read when the component closes before the Auth callback set
   unmount()
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(auth.download).not.toHaveBeenCalled()
+})
+
+it('cards reuse the header image even after a remount, but not another URL version', async () => {
+  const id = '00000000-0000-0000-0000-000000000001'
+  const source = `https://old.example/storage/v1/object/public/avatars/${id}/avatar.jpg?v=1`
+  const wrapper = ({ children }) => <MyAvatarContext value={{ source, image: 'blob:header' }}>{children}</MyAvatarContext>
+  const first = renderHook(() => useAvatarUrl(source), { wrapper })
+  expect(first.result.current).toBe('blob:header')
+  first.unmount()
+  const second = renderHook(url => useAvatarUrl(url), { wrapper, initialProps: source })
+  expect(second.result.current).toBe('blob:header')
+  expect(auth.unsubscribe).not.toHaveBeenCalled()
+  auth.download.mockResolvedValueOnce({ data: null })
+  second.rerender(source.replace('v=1', 'v=2'))
+  expect(second.result.current).toBeNull()
+  act(() => auth.change('INITIAL_SESSION', { id, access_token: 'new' }))
+  await waitFor(() => expect(auth.download).toHaveBeenCalledTimes(1))
+})
+
+it('keeps the same image during token renewal and clears it on access denial', async () => {
+  const id = '00000000-0000-0000-0000-000000000001'
+  const revoke = vi.fn()
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL() { return 'blob:mine' }
+    static revokeObjectURL = revoke
+  })
+  const change = token => act(() => auth.change('SIGNED_IN', { id, access_token: token }))
+  auth.download.mockResolvedValue({ data: new Blob(['photo']) })
+  const { result } = renderHook(() => useAvatarUrl(`https://old.example/storage/v1/object/public/avatars/${id}/avatar.jpg`))
+  change('a')
+  change('a')
+  await waitFor(() => expect(result.current).toBe('blob:mine'))
+  expect(auth.download).toHaveBeenCalledTimes(1)
+  change('b')
+  expect(result.current).toBe('blob:mine')
+  await waitFor(() => expect(auth.download).toHaveBeenCalledTimes(2))
+  expect(revoke).not.toHaveBeenCalled()
+  auth.download.mockResolvedValueOnce({ data: null })
+  change('c')
+  await waitFor(() => expect(result.current).toBeNull())
+  expect(revoke).toHaveBeenCalledWith('blob:mine')
 })
 
 it('uses the authenticated download for a legacy URL and releases it on account switch', async () => {
