@@ -194,4 +194,4 @@ kachalka-app можно добавить на главный экран теле
 
 ---
 
-**kachalka-app · v2.4.0**
+**kachalka-app · v2.5.0**

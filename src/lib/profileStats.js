@@ -65,6 +65,7 @@ export function personalRecords(workouts) {
       exId,
       name: v.name ?? '—',
       value: v.value,
+      ...(v.load ? { load: v.load } : {}),
       metric: v.metric,
       isBench: bench.has(exId),
       ...(v.metric === 'distance' ? { pace: bestPace(paceSets.get(exId)) } : {}),

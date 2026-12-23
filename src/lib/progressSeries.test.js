@@ -4,6 +4,15 @@ import { collectExercises, buildSeries, seriesValueSpread } from './progressSeri
 const wk = (day, entries) => ({ performed_at: day, entries })
 const ex = (id, name, extra = {}) => ({ id, name, ...extra })
 
+it('при одинаковом максимуме повторов учитывает помощь и отягощение', () => {
+  const history = [-20, 0, -5, 0, 5].map((weight, i) => wk(`2026-01-0${i + 1}`, [{
+    exercise: ex('pull', 'Подтягивания', { metric: 'reps' }), sets: [{ weight, reps: 8 }],
+  }]))
+  const series = buildSeries(history, 'pull', false)
+  expect(series.map(p => p.isPr)).toEqual([true, true, false, false, true])
+  expect(series.map(p => p.dir)).toEqual(['up', 'up', 'down', 'up', 'up'])
+})
+
 describe('collectExercises', () => {
   it('собирает упражнения из истории, жим лежа — первым, дальше по имени (ru)', () => {
     const workouts = [

@@ -23,6 +23,27 @@ export function bestWeight(sets) {
 // Имя записи оставлено по месту: у records дефолт null (у ленты/insights — '—').
 const entryName = (e) => e.name ?? e.exercise?.name ?? null
 
+// Сравниваем только реальные подходы. Лишние кг в более коротком подходе
+// не относятся к максимуму повторений. Ноль лучше любой помощи.
+export function bestSetResult(metric, sets) {
+  const value = leadingValue(metric, sets)
+  if (metric !== 'reps' || !value) return { value }
+  let load = -Infinity
+  for (const set of sets) {
+    if (Number(set?.reps) === value) load = Math.max(load, Number(set.weight) || 0)
+  }
+  return { value, load }
+}
+
+export function compareResults(a, b) {
+  return a.value - b.value || (a.load != null && b.load != null ? a.load - b.load : 0)
+}
+
+function improvement(result, previous) {
+  if (!previous?.value || compareResults(result, previous) <= 0) return null
+  return { ...result, prev: previous.value, ...(previous.load != null ? { prevLoad: previous.load } : {}) }
+}
+
 // Лучший ведущий показатель по каждому упражнению за переданную историю.
 // Возвращает Map(exercise_id → { value, metric, name }).
 // Метрика и имя — из САМОГО СВЕЖЕГО снимка упражнения, в максимум идут только
@@ -38,11 +59,11 @@ export function myBestByExercise(workouts) {
       const shape = shapes.get(exId)
       if (!isCurrentUnit(e, shape)) continue
       const metric = shape?.metric ?? entryMetric(e)
-      const value = leadingValue(metric, e.sets)
-      if (value <= 0) continue
+      const result = bestSetResult(metric, e.sets)
+      if (result.value <= 0) continue
       const prev = best.get(exId)
-      if (!prev || value > prev.value) {
-        best.set(exId, { value, metric, name: shape?.name ?? entryName(e) ?? prev?.name ?? '—' })
+      if (!prev || compareResults(result, prev) > 0) {
+        best.set(exId, { ...result, metric, name: shape?.name ?? entryName(e) ?? prev?.name ?? '—' })
       }
     }
   }
@@ -82,11 +103,12 @@ export function recordKey(exerciseId, metric) {
 // Первый замер задает базу, повтор максимума не создает событие.
 export function trackPersonalBest(best, exerciseId, metric, sets) {
   const key = recordKey(exerciseId, metric)
-  const value = leadingValue(metric, sets)
-  const prev = best.get(key) ?? 0
-  if (value <= prev) return null
-  best.set(key, value)
-  return prev > 0 ? { value, prev } : null
+  const result = bestSetResult(metric, sets)
+  // Из ленты до начала окна приходит только число. Без известной нагрузки
+  // не объявляем рекорд при равенстве повторов.
+  const previous = best.get(key)
+  if (result.value > 0 && (!previous || compareResults(result, previous) > 0)) best.set(key, result)
+  return improvement(result, previous)
 }
 
 // «Друг побил твой рекорд»: по элементам ленты (тренировки всех) в хронологии.
@@ -204,16 +226,14 @@ export function computeNewPrs(savedEntries, othersBest) {
     const exId = entryExId(e)
     if (!exId) continue
     const metric = entryMetric(e)
-    const value = leadingValue(metric, e.sets)
-    if (value <= 0) continue
+    const result = bestSetResult(metric, e.sets)
     // Прежний максимум в ДРУГОЙ единице (тип упражнения сменили) — не база для
     // рекорда: первая тренировка в новой единице — первый замер, а не «12 повт.
     // (было 10 кг)» (РЕВЬЮ-КОДА-2026-10-02, п. 17).
     const other = othersBest.get(exId)
-    const prev = other && normMetric(other.metric) === metric ? other.value ?? 0 : 0
-    if (prev > 0 && value > prev) {
-      out.push({ exerciseId: exId, name: entryName(e) ?? '—', metric, value, prev })
-    }
+    if (!other || normMetric(other.metric) !== metric) continue
+    const record = improvement(result, other)
+    if (record) out.push({ exerciseId: exId, name: entryName(e) ?? '—', metric, ...record })
   }
   return out
 }

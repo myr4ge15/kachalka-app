@@ -6,8 +6,8 @@
 //   weight — вес × повторы (как раньше); ведущая метрика — макс. фактический вес;
 //   reps   — свой вес, считаем повторы (reps=повторы); weight — необязательный
 //            ДОП. вес (пояс, жилет; v6.16.0), 0 — без отягощения, МИНУС — помощь
-//            (гравитрон, резина; v7.2.0, до −ASSIST_MAX). Рекорд пока по
-//            повторам (сервер new_prs_for_workout), доп. вес — в записи и подписи;
+//            (гравитрон, резина; v7.2.0, до −ASSIST_MAX). При равных повторах
+//            личный рекорд в приложении определяет больший weight;
 //   time   — на время, считаем секунды (weight=0, reps=секунды);
 //   distance — дистанция и время (v6.12.0: бег, ходьба, эллипс, велотренажер):
 //            weight=КИЛОМЕТРЫ, reps=СЕКУНДЫ. Ведущий показатель (рекорд) —
@@ -164,6 +164,12 @@ export function bestPace(sets) {
     if (p != null && (best == null || p < best)) best = p
   }
   return best
+}
+
+export function fmtRecordValue(metric, value, load) {
+  if (metric !== 'reps' || load == null) return fmtMetricValue(metric, value)
+  const label = load === 0 ? 'свой вес' : (load > 0 ? '+' : '−') + fmtNum(Math.abs(load)) + ' кг'
+  return `${value} повт. · ${label}`
 }
 
 // Форматирование ведущего значения для UI по метрике:

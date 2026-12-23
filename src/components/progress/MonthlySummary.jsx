@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { monthOf, shiftMonth } from '../../lib/calendar.js'
 import { buildMonthlySummary, monthKey, monthLabel } from '../../lib/monthlySummary.js'
-import { fmtMetricValue } from '../../lib/metric.js'
+import { fmtRecordValue } from '../../lib/metric.js'
 import { plural } from '../../lib/plural.js'
 import { fmtTonnage } from '../../lib/profileStats.js'
 import SheetDialog from '../ui/SheetDialog.jsx'
@@ -53,7 +53,7 @@ export default function MonthlySummary({ workouts, month = shiftMonth(monthOf(ne
             {summary.count === summary.previousCount ? 'Столько же тренировок, сколько в прошлом месяце' : `На ${Math.abs(summary.count - summary.previousCount)} ${plural(Math.abs(summary.count - summary.previousCount), 'тренировку', 'тренировки', 'тренировок')} ${summary.count > summary.previousCount ? 'больше' : 'меньше'}, чем в прошлом месяце`}
           </p>}
           {summary.records.length > 0 && <div className="monthly-records"><h3>🏆 Личные рекорды</h3>
-            {summary.records.map((r) => <div className="monthly-record" key={r.id}><span>{r.name}</span><strong>{fmtMetricValue(r.metric, r.value)}{r.metric === 'reps' ? ' повт.' : r.metric === 'time' ? ' мин:сек' : ''}</strong></div>)}
+            {summary.records.map((r) => <div className="monthly-record" key={r.id}><span>{r.name}</span><strong>{fmtRecordValue(r.metric, r.value, r.load)}{r.metric === 'reps' && r.load == null ? ' повт.' : r.metric === 'time' ? ' мин:сек' : ''}</strong></div>)}
           </div>}
           {summary.groups.length > 0 && <p className="muted">Больше всего подходов: {summary.groups.join(', ')}.</p>}
           {summary.favoriteExercise && <p className="monthly-favorite"><span className="muted">Чаще всего</span><strong>{summary.favoriteExercise.name}</strong><span className="muted">На {summary.favoriteExercise.workouts} {plural(summary.favoriteExercise.workouts, 'тренировке', 'тренировках', 'тренировках')}</span></p>}

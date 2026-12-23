@@ -202,6 +202,26 @@ describe('goalMetByExercise', () => {
 })
 
 describe('computeNewPrs', () => {
+  it('сравнивает нагрузку только среди лучших подходов при равных повторах', () => {
+    const history = [-30, -10, -10, -20, 0, 2.5].map((weight, i) =>
+      wk(String(i), `2026-01-0${i + 1}`, 'pull', [
+        { reps: 8, weight: -40 }, { reps: 7, weight: 50 }, { reps: 8, weight },
+      ], { metric: 'reps' }))
+    const changes = minePrs(history)
+    expect(changes.map(r => [r.prevLoad, r.load])).toEqual([[-30, -10], [-10, 0], [0, 2.5]])
+    for (const [i, w] of history.entries()) {
+      const best = myBestByExercise(history.slice(0, i).reverse())
+      const saved = computeNewPrs(w.entries, best)
+      expect(saved.map(r => r.load)).toEqual(changes.filter(r => r.at === w.performed_at).map(r => r.load))
+    }
+    const best = myBestByExercise(history)
+    expect(computeNewPrs([{ exercise_id: 'pull', metric: 'reps', sets: [{ reps: 9, weight: -10 }] }], best))
+      .toMatchObject([{ value: 9, prev: 8, load: -10, prevLoad: 2.5 }])
+  })
+  it('у планки вес при равном времени не дает рекорд', () => {
+    expect(minePrs([0, 5].map((weight, i) =>
+      wk(String(i), `2026-01-0${i + 1}`, 'plank', [{ reps: 60, weight }], { metric: 'time' })))).toEqual([])
+  })
   it('рекорд только при превышении прежнего (prev > 0)', () => {
     const othersBest = new Map([['ex1', { value: 70, metric: 'weight' }]])
     const saved = [{ exercise_id: 'ex1', exercise: { id: 'ex1' }, sets: [{ weight: 80, reps: 3 }] }]
@@ -235,7 +255,7 @@ describe('смена типа упражнения (старый снимок в
   it('myBestByExercise: метрика и имя — из свежего снимка, кг в максимум не попадают', () => {
     // Старые 10 кг > 9 повторов: раньше «лучшим» был бы вес 10 в метрике weight.
     const best = myBestByExercise(history.slice(0, 2))
-    expect(best.get('pu')).toEqual({ value: 9, metric: 'reps', name: 'Отжимания' })
+    expect(best.get('pu')).toEqual({ value: 9, load: 0, metric: 'reps', name: 'Отжимания' })
   })
 
   it('computeNewPrs: прежний максимум в другой единице — не база для рекорда', () => {

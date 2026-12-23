@@ -8,6 +8,7 @@
 //     день (лучший единичный подход), детект бегущего рекорда (isPr), направление
 //     up/down/flat к прошлой сессии и расчетный 1ПМ (Эпли, только для весовых).
 // ============================================================================
+import { bestSetResult, compareResults } from './records.js'
 import { bestOneRepMax } from './oneRepMax.js'
 import { cmpIsoAsc } from './cmp.js'
 import { localYmd } from './calendar.js'
@@ -92,22 +93,21 @@ export function buildSeries(workouts, exerciseId, weighted, { distance = false }
       // Ведущий показатель за день = лучший единичный подход (как и рекорд):
       // для весовых — макс. вес, для своего веса/времени — макс. повторов/секунд.
       // 1ПМ (orm) считаем отдельно — вторичное число, на рекорды не влияет.
-      value: weighted || distance
-        ? rec.sets.reduce((m, x) => Math.max(m, Number(x.weight) || 0), 0)
-        : rec.sets.reduce((m, x) => Math.max(m, Number(x.reps) || 0), 0),
+      ...bestSetResult(weighted || distance ? 'weight' : shape?.metric === 'reps' ? 'reps' : 'time', rec.sets),
       orm: weighted ? bestOneRepMax(rec.sets) : 0,
     }))
     .sort((a, b) => cmpIsoAsc(a.day, b.day))
 
-  let running = 0
+  let running = { value: 0 }
   let prev = null
   for (const p of series) {
-    p.isPr = p.value > running
-    if (p.isPr) running = p.value
+    p.isPr = compareResults(p, running) > 0
+    if (p.isPr) running = p
     // Направление относительно предыдущей сессии: для подсветки прогресса/
     // регресса (ТЗ 4.2). Первая точка — старт, считаем «рост».
-    p.dir = prev == null ? 'up' : p.value > prev ? 'up' : p.value < prev ? 'down' : 'flat'
-    prev = p.value
+    const delta = prev ? compareResults(p, prev) : 1
+    p.dir = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'
+    prev = p
   }
   return series
 }

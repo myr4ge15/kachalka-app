@@ -1397,6 +1397,10 @@ button.link-btn { min-height: 44px; display: inline-flex; align-items: center; j
   background: var(--surface); color: var(--muted);
   font-size: var(--fs-small); line-height: 1.35;
 }
+.workout-finish-event p, .workout-finish-more li > span:last-child {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .workout-finish-more strong { color: var(--text); }
 .workout-finish-progress { margin-top: 18px; min-height: 52px; }
 .workout-finish-template { margin-top: 10px; min-height: 48px; }

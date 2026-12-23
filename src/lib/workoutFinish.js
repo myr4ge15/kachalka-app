@@ -1,6 +1,6 @@
 import { totalTonnage } from './profileStats.js'
 import { mainEntries, entryMetric } from './entries.js'
-import { fmtMetricValue, normMetric, setTimeUnderLoad } from './metric.js'
+import { fmtMetricValue, fmtRecordValue, normMetric, setTimeUnderLoad } from './metric.js'
 
 function explicitDurationSeconds(workout) {
   const raw = workout?.duration_seconds ?? workout?.durationSeconds
@@ -105,12 +105,16 @@ export function workoutFinishEvents({
 
   if (prs.length) {
     const top = pickTop(prs)
-    const extra = prs.length > 1 ? ` +${prs.length - 1}` : ''
+    const lines = [top, ...prs.filter(pr => pr !== top)].map(pr => {
+      const current = fmtRecordValue(pr.metric, pr.value, pr.load)
+      const previous = fmtRecordValue(pr.metric, pr.prev, pr.prevLoad)
+      return `${pr.name} — ${current} (было ${previous})`
+    })
     events.push({
       kind: 'pr',
       emoji: '🏆',
-      title: 'Новый рекорд!',
-      text: `${top.name} — ${fmtMetricValue(top.metric, top.value)} (было ${fmtMetricValue(top.metric, top.prev)})${extra}`,
+      title: prs.length > 1 ? 'Новые рекорды!' : 'Новый рекорд!',
+      text: lines.join('\n'),
       exerciseId: top.exerciseId ?? null,
       celebrated: true,
     })

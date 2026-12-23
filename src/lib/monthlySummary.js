@@ -31,7 +31,7 @@ export function buildMonthlySummary(workouts, month, { now = new Date() } = {}) 
   for (const record of minePrs(history, shapes)) {
     if (localYmd(record.at).startsWith(key)) {
       const id = recordKey(record.exId, record.metric)
-      records.set(id, { id, name: record.name, metric: record.metric, value: record.value })
+      records.set(id, { id, name: record.name, metric: record.metric, value: record.value, ...(record.load != null ? { load: record.load } : {}) })
     }
   }
   const groups = new Map()

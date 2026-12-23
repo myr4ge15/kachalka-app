@@ -80,6 +80,17 @@ describe('computePrs (отметки рекордов в окне)', () => {
     prs: [],
   })
 
+  it('сравнивает помощь в окне, не угадывает вес за его пределами', () => {
+    const items = [-20, 0, 5].map((weight, i) => ({
+      id: String(i), user_id: 'a', performed_at: `2026-01-0${i + 1}`,
+      entries: [{ exercise_id: 'pull', name: 'Подтягивания', metric: 'reps', sets: [{ reps: 8, weight }] }],
+    }))
+    computePrs(items)
+    expect(items.map(w => w.prs.map(r => r.load))).toEqual([[], [0], [5]])
+    computePrs(items, baselineMap([{ user_id: 'a', exercise_id: 'pull', best: 8 }]))
+    expect(items.flatMap(w => w.prs)).toEqual([])
+  })
+
   it('превышение прежнего максимума автора → рекорд; первый замер — нет', () => {
     const items = [it_('w2', 'a', '2026-02-01', 90), it_('w1', 'a', '2026-01-01', 80)]
     computePrs(items)

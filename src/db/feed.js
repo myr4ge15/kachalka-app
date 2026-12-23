@@ -185,7 +185,7 @@ export function computePrs(items, baseline = null, earlierLoads = new Map()) {
   for (const [uid, before] of baseline ?? []) {
     const best = new Map()
     for (const [id, value] of before) {
-      best.set(recordKey(id, shapes.get(id)?.metric), value)
+      best.set(recordKey(id, shapes.get(id)?.metric), { value })
     }
     byUser.set(uid, best)
   }
@@ -207,7 +207,10 @@ export function computePrs(items, baseline = null, earlierLoads = new Map()) {
       else delete e.loadGain
       previousSessions.set(key, e.sets)
       const record = trackPersonalBest(best, e.exercise_id, metric, e.sets)
-      if (record) item.prs.push({ name: e.name, metric, value: record.value })
+      if (record) item.prs.push({
+        name: e.name, metric, value: record.value,
+        ...(record.load || record.prevLoad ? { load: record.load } : {}),
+      })
     }
   }
 }

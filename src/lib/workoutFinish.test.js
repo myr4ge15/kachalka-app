@@ -97,13 +97,13 @@ describe('pickWorkoutFinishEvent', () => {
     expect(events.map((event) => event.kind)).toEqual(['goal', 'pr', 'badge'])
   })
 
-  it('рекорд показывает прошлое значение и число дополнительных событий', () => {
+  it('видны оба рекорда и их прошлые значения', () => {
     expect(pickWorkoutFinishEvent({
       prs: [pr(), pr({ exerciseId: 'deadlift', name: 'Тяга', value: 150, prev: 125 })],
     })).toMatchObject({
       kind: 'pr',
-      title: 'Новый рекорд!',
-      text: 'Тяга — 150 кг (было 125 кг) +1',
+      title: 'Новые рекорды!',
+      text: expect.stringContaining('Тяга — 150 кг (было 125 кг)\nЖим — '),
       exerciseId: 'deadlift',
       celebrated: true,
     })
@@ -116,10 +116,21 @@ describe('pickWorkoutFinishEvent', () => {
     const bench = pr({ value: 100, prev: 80 })
     expect(pickWorkoutFinishEvent({ prs: [plank, bench] })).toMatchObject({
       exerciseId: 'bench',
-      text: 'Жим — 100 кг (было 80 кг) +1',
+      text: 'Жим — 100 кг (было 80 кг)\nПланка — 2:00 (было 1:55)',
     })
     // Порядок во входе не важен.
     expect(pickWorkoutFinishEvent({ prs: [bench, plank] }).exerciseId).toBe('bench')
+  })
+
+  it('не теряет рекорды после цели, показывает помощь, свой вес и отягощение', () => {
+    const prs = [-10, 0, 2.5, 5].map((load, i) => pr({
+      exerciseId: String(i), name: `Тест ${i}`, metric: 'reps', value: 8, prev: 8, load, prevLoad: -20,
+    }))
+    const [, records] = workoutFinishEvents({ reached: [goal()], prs })
+    expect(records.text.split('\n')).toHaveLength(4)
+    expect(records.text).toContain('8 повт. · −10 кг (было 8 повт. · −20 кг)')
+    expect(records.text).toContain('8 повт. · свой вес')
+    expect(records.text).toContain('8 повт. · +2.5 кг')
   })
 
   it('без prev (первый замер) событие с приростом важнее', () => {

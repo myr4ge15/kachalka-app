@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { getNotifications, getSeenAt, markAllSeen } from '../db/notifications.js'
 import { cmpIsoAsc } from '../lib/cmp.js'
 import { fmtWhen } from '../lib/dates.js'
-import { fmtMetricValue } from '../lib/metric.js'
+import { fmtMetricValue, fmtRecordValue } from '../lib/metric.js'
 import CardsSkeleton from '../components/ui/CardsSkeleton.jsx'
 import BackButton from '../components/ui/BackButton.jsx'
 import { getUsers } from '../db/repo.js'
@@ -153,8 +153,8 @@ export default function NotificationsScreen({ user, onBack, onOpenFeedback, onOp
                     Личный рекорд · <span className="hl">{n.name}</span>
                   </div>
                   <div className="n-text">
-                    Новый максимум: <b>{fmtMetricValue(n.metric, n.value)}</b>
-                    {n.prev > 0 && ` (прошлый — ${fmtMetricValue(n.metric, n.prev)})`}
+                    Новый максимум: <b>{fmtRecordValue(n.metric, n.value, n.load)}</b>
+                    {n.prev > 0 && ` (прошлый — ${fmtRecordValue(n.metric, n.prev, n.prevLoad)})`}
                   </div>
                 </>
               )}

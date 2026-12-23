@@ -1,6 +1,6 @@
 import Chevron from '../ui/Chevron.jsx'
 import { useState } from 'react'
-import { fmtMetricValue, fmtPace } from '../../lib/metric.js'
+import { fmtRecordValue, fmtPace } from '../../lib/metric.js'
 import { pluralize } from '../../lib/plural.js'
 
 // Список личных рекордов профиля (тап по строке → «Прогресс»). Презентационный:
@@ -36,7 +36,7 @@ export default function PersonalRecords({ records, onOpenProgress }) {
                 <span className="txt">{r.name}</span>
               </span>
               <span className="pr-val">
-                {fmtMetricValue(r.metric, r.value)}
+                {fmtRecordValue(r.metric, r.value, r.load)}
                 {r.pace ? <span className="pr-pace muted"> · {fmtPace(r.pace)}</span> : null}
                 {' '}<Chevron className="arr" />
               </span>

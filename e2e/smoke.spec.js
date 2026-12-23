@@ -54,6 +54,9 @@ test('вход → запись тренировки → она в истори�
       entries: [{
         exercise: E2E_EXERCISES[0],
         sets: [{ weight: 50, reps: 8 }],
+      }, {
+        exercise: E2E_EXERCISES[1],
+        sets: [{ weight: -20, reps: 10 }],
       }],
     })
     const { backfillBadges } = await import('/kachalka-app/src/db/badges.js')
@@ -119,7 +122,12 @@ test('вход → запись тренировки → она в истори�
   await expect(page.getByText('Упражнения').locator('..')).toContainText('2')
   await expect(page.getByText('Подходы').locator('..')).toContainText('2')
   await expect(page.getByText('Тоннаж').locator('..')).toContainText('480 кг')
-  await expect(page.getByText('Новый рекорд!')).toBeVisible()
+  await expect(page.getByText('Новые рекорды!')).toBeVisible()
+  const records = page.locator('.workout-finish-event.event-pr')
+  await expect(records).toContainText('60 кг (было 50 кг)')
+  await expect(records).toContainText('10 повт. · свой вес (было 10 повт. · −20 кг)')
+  await records.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'desk-previews/workout-records.png' })
   const finish = page.getByRole('dialog', { name: 'Тренировка готова' })
   const progressButton = finish.getByRole('button', { name: 'Посмотреть прогресс' })
   const awards = finish.getByRole('region', { name: /достижени/i })
