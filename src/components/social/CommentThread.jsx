@@ -530,7 +530,7 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
       {composeHost === undefined ? compose : composeHost && compose && createPortal(compose, composeHost)}
 
       {author && (
-        <SheetDialog title="Профиль" onDismiss={() => setAuthor(null)} swipeBack swipeDown>
+        <SheetDialog title="Профиль" className="sheet--compact" onDismiss={() => setAuthor(null)} swipeBack swipeDown>
           <div className="prof-head">
             <Avatar name={author.name} className="avatar-lg" />
             <div className="prof-id">
