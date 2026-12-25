@@ -14,7 +14,7 @@ const LABELS = { friend: 'в друзьях', outgoing: 'заявка в дру�
 // Полные подписи: голое «друг» между пунктами меню читалось как обрывок (fb_a8121a0a).
 const COMPACT = { friend: 'Уже друзья', outgoing: 'Заявка в друзья отправлена' }
 
-export default function FriendButton({ me, memberId, label = false, compact = false }) {
+export default function FriendButton({ me, memberId, commentId, label = false, compact = false }) {
   const rows = useLiveQuery(() => getFriends(), [me], undefined)
   const [busy, setBusy] = useState(false)
   if (!memberId || memberId === me || rows === undefined) return null
@@ -61,7 +61,7 @@ export default function FriendButton({ me, memberId, label = false, compact = fa
   if (state !== 'none') return null
   return (
     <button type="button" className="btn ghost frd-btn" disabled={busy}
-      onClick={() => run(() => api.request(memberId))}>
+      onClick={() => run(() => commentId ? api.requestFromComment(commentId) : api.request(memberId))}>
       {busy ? <BusyText>Отправляю</BusyText> : '+ В друзья'}
     </button>
   )

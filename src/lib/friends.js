@@ -69,6 +69,7 @@ export function requestStatusText(status) {
     case 'already': return 'Вы уже друзья'
     case 'blocked': return 'Сначала разблокируй — в «Друзьях»'
     case 'limited': return 'Слишком много заявок — попробуй завтра'
+    case 'comment_unavailable': return 'Комментарий больше недоступен'
     case 'unavailable': return 'Позвать можно только того, кого видишь в Ленте или круге'
     default: return 'Не получилось — попробуй позже'
   }
@@ -126,6 +127,7 @@ export function friendsApi(userId) {
       if (!n) return { status: 'invalid' }
       return first(await rpc(userId, 'fr_accept_code', { p_code: n })) ?? { status: 'invalid' }
     },
+    requestFromComment: (comment) => rpc(userId, 'fr_request_from_comment', { p_comment: comment }),
     request: (user) => rpc(userId, 'fr_request', { p_user: user }),
     respond: (user, accept) => rpc(userId, 'fr_respond', { p_user: user, p_accept: Boolean(accept) }),
     cancel: (user) => rpc(userId, 'fr_cancel', { p_user: user }),

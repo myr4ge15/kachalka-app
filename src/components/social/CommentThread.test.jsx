@@ -2,6 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
+const requestFromComment = vi.fn(async () => 'sent')
+vi.mock('../../lib/friends.js', async (orig) => ({
+  ...(await orig()), friendsApi: () => ({ requestFromComment }),
+}))
 const postComment = vi.fn()
 const removeComment = vi.fn()
 const updateComment = vi.fn()
@@ -72,11 +77,17 @@ describe('CommentThread', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
-  it('незнакомый автор — без перехода в профиль, знакомый — по тапу', () => {
+  it('имя и аватар незнакомого автора открывают ограниченный профиль, заявка идет по комментарию', async () => {
     const onOpenMember = vi.fn()
     renderThread({ open: true, onOpenMember, comments: [c('a', 'x', { known: false, name: 'Сергей' }), c('b', 'y', { name: 'Дима' })] })
-    expect(screen.queryByRole('button', { name: 'Сергей' })).toBeNull()
-    expect(screen.getByText('Сергей')).toHaveClass('plain')
+    fireEvent.click(screen.getByRole('button', { name: 'Сергей' }))
+    expect(screen.getByRole('dialog', { name: 'Профиль' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'закрыть' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Профиль: Сергей' }))
+    fireEvent.click(await screen.findByRole('button', { name: '+ В друзья' }))
+    await waitFor(() => expect(requestFromComment).toHaveBeenCalledWith('a'))
+    expect(onOpenMember).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'закрыть' }))
     fireEvent.click(screen.getByRole('button', { name: 'Дима' }))
     expect(onOpenMember).toHaveBeenCalledWith('y')
   })

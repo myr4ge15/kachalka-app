@@ -5,6 +5,7 @@ import CheckIcon from '../ui/CheckIcon.jsx'
 import { useSwipeReply } from '../../hooks/useSwipeReply.js'
 import { useLongPress } from '../../hooks/useLongPress.js'
 import { vibrate } from '../../lib/haptics.js'
+import FriendButton from '../friends/FriendButton.jsx'
 import CommentMenu from './CommentMenu.jsx'
 import SheetDialog from '../ui/SheetDialog.jsx'
 import { showToast } from '../ui/Toast.jsx'
@@ -23,7 +24,6 @@ import Icon from '../ui/Icon.jsx'
 
 // Ветка комментариев под тренировкой (19.10.2026, PLAN-comments.md; мокап prototypes/comments).
 // Свернута — два последних и «Все комментарии (N)»; раскрыта — все по времени и поле внизу.
-// Незнакомый автор (сервер: author_known=false) — серая буква и имя без перехода в профиль.
 // Отправка оптимистичная: строка сразу (полупрозрачная), ошибка — убрать, вернуть текст, тост.
 // Неотправленное не копим: черновик живет в состоянии открытой карточки. Без сети — только чтение.
 // 9.5.3: «⋯» у своего — «Изменить / Удалить» (правка — в том же поле, полоска «Изменяешь…»,
@@ -53,6 +53,7 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
   const [caret, setCaret] = useState(null)
   const [pending, setPending] = useState([])
   const scrollAfterSend = useRef(false)
+  const [author, setAuthor] = useState(null)
   const [menu, setMenu] = useState(null) // { c, el } — меню по удержанию пузыря (CommentMenu)
   const [asking, setAsking] = useState(null) // комментарий, который спрашиваем удалить
   const [deleting, setDeleting] = useState(false)
@@ -75,12 +76,15 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
   const formRef = useRef(null)
   const suggestionsRef = useRef(null)
   useLayoutEffect(() => {
-    const id = reactionToReveal.current
-    if (id == null) return
+    const request = reactionToReveal.current
+    if (!request) return
+    const { id, atEnd } = request
     reactionToReveal.current = null
-    const pills = boxRef.current?.querySelector(`[data-cm="${CSS.escape(String(id))}"] .cm-reacts`)
-    const scroll = pills?.closest('.sheet-scroll')
+    const scroll = boxRef.current?.closest('.sheet-scroll')
     if (!scroll) return
+    if (atEnd) return settleScroll(scroll, scroll.scrollHeight - scroll.clientHeight)
+    const pills = boxRef.current?.querySelector(`[data-cm="${CSS.escape(String(id))}"] .cm-reacts`)
+    if (!pills) return
     const bottom = scroll.getBoundingClientRect().top + scroll.clientHeight
     const clipped = pills.getBoundingClientRect().bottom - bottom
     if (clipped > 0) return settleScroll(scroll, scroll.scrollTop + clipped + 8)
@@ -285,7 +289,12 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
     const source = comments?.find((item) => item.id === c.id)
     const optimistic = applyReaction(c, kind)
     pendingReactions.current.add(c.id)
-    if (kind && composeHost) reactionToReveal.current = c.id
+    if (kind && composeHost) {
+      // Учитываем пружину iOS и дробный scrollTop до появления строки реакций.
+      const scroll = boxRef.current?.closest('.sheet-scroll')
+      const atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2
+      reactionToReveal.current = { id: c.id, atEnd }
+    }
     setLikes((m) => ({ ...m, [c.id]: { patch: optimistic, pending: true, source } }))
     try {
       const patch = await setCommentReaction({ userId: me.id, comment: c, ownerId, kind })
@@ -453,8 +462,13 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
             <span className="cm-time">{time}</span>
           </span>
         )
-        const tone = c.known ? ` link t${nameTone(c.user_id ?? c.name)}` : ' plain'
-        const canOpenAuthor = (c.known || observerMembers?.has(c.user_id)) && onOpenMember && c.user_id
+        const limited = !c.known && !readOnly && !c.pending && c.user_id
+        const openAuthor = limited
+          ? () => setAuthor(c)
+          : c.user_id && onOpenMember && (c.known || observerMembers?.has(c.user_id))
+            ? () => onOpenMember(c.user_id)
+            : null
+        const tone = c.known || limited ? ` link t${nameTone(c.user_id ?? c.name)}` : ' plain'
         const avatar = <Avatar name={c.name} url={c.known ? c.avatar_url : null} className={`avatar-sm${c.known ? '' : ' unknown'}`} />
         return (
           <Fragment key={c.id}>
@@ -468,8 +482,8 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
               </span>
             )}
             {!own && (last
-              ? (canOpenAuthor
-                ? <button type="button" className="cm-avatar-link" aria-label={`Профиль: ${c.name}`} onClick={() => onOpenMember(c.user_id)}>{avatar}</button>
+              ? (openAuthor
+                ? <button type="button" className="cm-avatar-link" aria-label={`Профиль: ${c.name}`} onClick={openAuthor}>{avatar}</button>
                 : avatar)
               : <span className="cm-av-gap" aria-hidden="true" />)}
             <div className={`cm-bub${menu?.c.id === c.id ? ' held' : ''}`}
@@ -478,8 +492,8 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
               onKeyDown={(e) => keyBubble(e, c)} onClick={(e) => clickBubble(e, c)}
               onTouchStart={startBubbleTouch} onTouchEnd={(e) => endBubbleTouch(e, c)}
               onTouchCancel={() => { touchStart.current = null }} {...(c.pending ? {} : hold(c))}>
-              {!own && first && (canOpenAuthor
-                ? <button type="button" className={`cm-name${tone}`} onClick={() => onOpenMember(c.user_id)}>{c.name}</button>
+              {!own && first && (openAuthor
+                ? <button type="button" className={`cm-name${tone}`} onClick={openAuthor}>{c.name}</button>
                 : <span className={`cm-name${tone}`}>{c.name}</span>)}
               {quote && (
                 <div className="cm-quote">
@@ -515,6 +529,18 @@ export default function CommentThread({ workoutId, ownerId, authorName, comments
 
       {composeHost === undefined ? compose : composeHost && compose && createPortal(compose, composeHost)}
 
+      {author && (
+        <SheetDialog title="Профиль" onDismiss={() => setAuthor(null)} swipeBack swipeDown>
+          <div className="prof-head">
+            <Avatar name={author.name} className="avatar-lg" />
+            <div className="prof-id">
+              <div className="prof-name"><span className="txt">{author.name}</span></div>
+              <FriendButton me={me.id} memberId={author.user_id} label />
+            </div>
+          </div>
+          <FriendButton me={me.id} memberId={author.user_id} commentId={author.id} />
+        </SheetDialog>
+      )}
       {menu && (
         <CommentMenu anchor={menu.el} itemClass={menuItemClass(menu.c)} align={menu.c.user_id === me.id ? 'right' : 'left'}
           actions={menuActions(menu.c)} onClose={() => setMenu(null)}
