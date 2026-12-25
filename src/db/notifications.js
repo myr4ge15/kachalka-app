@@ -122,9 +122,13 @@ async function badgeNotifs(userId) {
 
 // Полный список уведомлений (свежие сверху), по LIMIT на категорию.
 export async function getNotifications(userId) {
-  const workouts = await myWorkouts(userId)
+  // Подписываемся на ветки и их отметки до первого await, иначе бейдж может остаться старым.
+  const [seen, workouts, commentReacts, feed, viewAll] = await Promise.all([
+    readSyncedMeta(userId, 'thread_seen'), myWorkouts(userId), getCachedCommentReactions(userId),
+    db.feed.toArray(), getMeta(VIEW_ALL_KEY),
+  ])
   // Без тех, кого видно только в режиме админа «Видеть всех» (27.10.2026): «X побил твой рекорд» о незнакомых.
-  const feedItems = withoutExtra(await db.feed.toArray(), viewAllExtra(await getMeta(VIEW_ALL_KEY)))
+  const feedItems = withoutExtra(feed, viewAllExtra(viewAll))
   const myBest = myBestByExercise(workouts)
   const mine = minePrs(workouts)
   // Сравнение с чужими рекордами — только при одинаковом явно указанном поле.
@@ -147,8 +151,6 @@ export async function getNotifications(userId) {
   // Комментарии к моим тренировкам и ответы мне — из окна ленты; реакции на мои комментарии — кэш
   // my_comment_reactions (26.10.2026, fb_76d747a2: пуши приходили, а здесь их не было).
   const comments = commentNotifs(feedItems, userId)
-  const commentReacts = await getCachedCommentReactions(userId)
-  const seen = await readSyncedMeta(userId, 'thread_seen')
   const discussion = [...comments, ...commentReacts].map(n =>
     seen?.[n.workoutId] >= eventTime(n.at) ? { ...n, threadSeen: true } : n)
   const all = [...mine, ...beaten, ...goal, ...reactions, ...insights, ...badges, ...replies, ...discussion]
