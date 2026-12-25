@@ -8,6 +8,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { openUserDb, closeUserDb, db, loginDb, setMeta } from './local.js'
 import { VIEW_ALL_KEY } from '../lib/viewAll.js'
 import { uniqueUserId } from '../test/idbHarness.js'
+import { markThreadSeen } from './comments.js'
+import { getUserMetaState, readSyncedMeta } from './userMeta.js'
 import { saveWorkout } from './repo.js'
 import {
   readGoals, writeGoals,
@@ -154,6 +156,40 @@ describe('detectGoalReachedOnSave', () => {
 })
 
 describe('countUnread / markAllSeen / getSeenAt (водяной знак)', () => {
+  it('ветка гасит только свои сообщения и реакции на комментарии, сохраняя историю', async () => {
+    const at = '2026-10-01T10:00:00.123456Z'
+    const other = { user_id: 'friend', created_at: at, body: 'текст' }
+    const comments = [
+      { ...other, id: 'c1', mentioned_me: true },
+      { ...other, id: 'c2', reply_to_user: userId, mentioned_me: true },
+      { ...other, id: 'own', user_id: userId, last_reaction_at: at },
+    ]
+    await db.feed.bulkPut([
+      { id: 'w1', user_id: 'friend', comments },
+      { id: 'w2', user_id: userId, comments: [{ ...other, id: 'c3' }], reactions: [{ ...other, kind: 'fire' }] },
+    ])
+    const key = 'cmt_react_' + userId
+    const reaction = { type: 'comment_react', workoutId: 'w1', commentId: 'own', at }
+    await setMeta(key, [reaction])
+    expect(await countUnread(userId)).toBe(5)
+    await markThreadSeen('another', 'w1', comments)
+    expect(await countUnread(userId)).toBe(5)
+    await markThreadSeen(userId, 'w1', comments)
+    expect(await getSeenAt(userId)).toBe('')
+    expect(await countUnread(userId)).toBe(2)
+    const list = await getNotifications(userId)
+    expect(list).toHaveLength(5)
+    expect(list.filter(n => n.threadSeen).map(n => n.mode ?? n.type)).toEqual(['mention', 'reply', 'comment_react'])
+    expect((await getUserMetaState()).thread_seen.dirty).toBe(1)
+    expect(await readSyncedMeta(userId, 'thread_seen')).toHaveProperty('w1')
+    await setMeta(key, [{ ...reaction, at: '2026-10-01T10:00:00.123457Z' }])
+    expect(await countUnread(userId)).toBe(3)
+    await markThreadSeen(userId, 'w2', [{ ...other, id: 'c3' }])
+    expect(await countUnread(userId)).toBe(2)
+    await markAllSeen(userId, await getNotifications(userId))
+    expect(await countUnread(userId)).toBe(0)
+  })
+
   it('достигнутая цель дает непрочитанное, markAllSeen обнуляет', async () => {
     // Готовая достигнутая цель → уведомление типа goal в списке.
     await writeGoals(userId, [{

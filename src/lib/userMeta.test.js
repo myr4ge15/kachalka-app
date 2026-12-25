@@ -12,11 +12,11 @@ describe('metaKeyFor / SYNCED_KINDS', () => {
     expect(metaKeyFor('notif_seen_at', 'u1')).toBe('notif_seen_at_u1')
   })
 
-  it('синкаем ровно семь родов ключей (body — «Вес и замеры», 27.10.2026)', () => {
+  it('синкаем восемь родов ключей, включая прочитанные ветки', () => {
     // ⚠️ Тест-страховка к инварианту AGENTS.md: список обязан совпадать с белым
-    // списком в upsert_user_meta (supabase/migrations/20261027150000_user_meta_body.sql), иначе push упрется в
+    // списком в upsert_user_meta (supabase/migrations/20261225100000_thread_seen.sql), иначе push упрется в
     // `unknown user_meta key`. Меняешь здесь — меняй и там.
-    expect(SYNCED_KINDS).toEqual(['badges', 'prog', 'notif_seen_at', 'rpe', 'accent', 'fav', 'body'])
+    expect(SYNCED_KINDS).toEqual(['badges', 'prog', 'notif_seen_at', 'rpe', 'accent', 'fav', 'body', 'thread_seen'])
   })
 })
 

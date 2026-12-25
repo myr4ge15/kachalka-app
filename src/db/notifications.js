@@ -8,11 +8,12 @@
 // чтение/запись Dexie и статус «прочитано».
 //
 // «Прочитано» — водяной знак времени в meta (notif_seen_at): непрочитано =
-// событие новее метки. Открытие экрана двигает метку на самое свежее событие.
+// событие новее метки и еще не прочитано в ветке. Открытие экрана двигает общую метку.
 // ============================================================================
 import { mainEntries } from '../lib/entries.js'
 import { db, loginDb, getMeta, setMeta, nowIso } from './local.js'
-import { writeSyncedMeta } from './userMeta.js'
+import { eventTime } from '../lib/threadSeen.js'
+import { readSyncedMeta, writeSyncedMeta } from './userMeta.js'
 import { cmpIsoAsc, cmpIsoDesc } from '../lib/cmp.js'
 import { myBestByExercise, minePrs, computeBeaten, computeNewPrs, crossedGoal, goalMetByExercise } from '../lib/records.js'
 import { computeReactionNotifs } from '../lib/reactions.js'
@@ -147,7 +148,10 @@ export async function getNotifications(userId) {
   // my_comment_reactions (26.10.2026, fb_76d747a2: пуши приходили, а здесь их не было).
   const comments = commentNotifs(feedItems, userId)
   const commentReacts = await getCachedCommentReactions(userId)
-  const all = [...mine, ...beaten, ...goal, ...reactions, ...insights, ...badges, ...replies, ...comments, ...commentReacts]
+  const seen = await readSyncedMeta(userId, 'thread_seen')
+  const discussion = [...comments, ...commentReacts].map(n =>
+    seen?.[n.workoutId] >= eventTime(n.at) ? { ...n, threadSeen: true } : n)
+  const all = [...mine, ...beaten, ...goal, ...reactions, ...insights, ...badges, ...replies, ...discussion]
     .sort((a, b) => cmpIsoDesc(a.at, b.at))
   return capPerCategory(all, LIMIT)
 }

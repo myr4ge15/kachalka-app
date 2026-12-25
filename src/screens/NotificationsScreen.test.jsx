@@ -48,6 +48,15 @@ describe('NotificationsScreen', () => {
     vi.mocked(markAllSeen).mockReset()
   })
 
+  it('прочитанное упоминание остается в истории без точки и не входит в число новых', async () => {
+    mocks.list = [{ ...CM[0], mode: 'mention', threadSeen: true }, CM[2]]
+    renderScreen()
+    await waitFor(() => expect(markAllSeen).toHaveBeenCalled())
+    expect(screen.getByText(/Упоминание в комментарии/).closest('.notif')).toHaveClass('read')
+    expect(screen.getByText(/Реакция на комментарий/).closest('.notif')).toHaveClass('unread')
+    expect(screen.getByText('1 новое')).toBeInTheDocument()
+  })
+
   it('загрузка — каркас, прочитанным ничего не помечаем', async () => {
     renderScreen()
     expect(screen.getByLabelText('Загрузка')).toBeInTheDocument()

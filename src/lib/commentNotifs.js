@@ -15,7 +15,7 @@ export function commentNotifs(items, myId) {
   for (const it of items) {
     for (const c of it?.comments ?? []) {
       if (!c?.id || !c.created_at || c.user_id == null || c.user_id === myId) continue
-      const mode = c.reply_to_user === myId ? 'reply' : it.user_id === myId ? 'comment' : null
+      const mode = c.reply_to_user === myId ? 'reply' : it.user_id === myId ? 'comment' : c.mentioned_me ? 'mention' : null
       if (!mode) continue
       out.push({
         id: `comment:${c.id}`,

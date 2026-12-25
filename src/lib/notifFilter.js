@@ -8,8 +8,7 @@
 //   comment         → 'comments'  (комментарии под моими тренировками и ответы мне, 26.10.2026)
 //   insight         → 'insights'  (авто-выводы движка правил)
 //
-// Чистые функции без Dexie — фильтрация делается над уже готовым списком, модель
-// «прочитано» (единый водяной знак) не трогаем: чипы прячут лишнее из рендера,
+// Чистые функции без Dexie — фильтрация делается над уже готовым списком, чипы прячут лишнее из рендера,
 // но unread/markAllSeen считаются по ПОЛНОМУ списку.
 // ============================================================================
 import { cmpIsoAsc } from './cmp.js'
@@ -81,6 +80,9 @@ export function capPerCategory(list, perCategory) {
 // список и делегирует сюда — так логика счетчика тестируема без Dexie. Пустой
 // seen (еще не открывали) < любой даты → все события непрочитаны.
 export function unreadCount(list, seen) {
-  const s = seen ?? ''
-  return (list ?? []).filter((n) => cmpIsoAsc(s, n.at) < 0).length
+  return (list ?? []).filter(n => isUnread(n, seen)).length
+}
+
+export function isUnread(n, seen) {
+  return !n.threadSeen && cmpIsoAsc(seen, n.at) < 0
 }

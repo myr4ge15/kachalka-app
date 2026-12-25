@@ -12,6 +12,9 @@
 // ============================================================================
 import { db, getMeta, setMeta } from './local.js'
 import { hasSession, serverIdentity, supabase } from './supabase.js'
+import { commentReactionsKey } from './commentReactions.js'
+import { updateSyncedMeta } from './userMeta.js'
+import { mergeThreadSeen, threadTime } from '../lib/threadSeen.js'
 import { withTimeout } from '../lib/withTimeout.js'
 import { addComment, deleteComment, editComment, groupComments, reactComment, upsertComment } from '../lib/comments.js'
 
@@ -71,8 +74,25 @@ async function patchCaches(workoutId, ownerId, fn, d = db) {
   }).catch(() => { /* кэш недоступен — обновится опросом */ })
 }
 
+// Открыта именно ветка, не превью в ленте. Сохраняем только показанный снимок.
+export async function markThreadSeen(userId, workoutId, comments) {
+  const d = db
+  if (!d || d.name !== 'gym_app_' + userId || !workoutId || !comments?.length) return
+  const legacy = comments.some(c => c.user_id === userId && !('last_reaction_at' in c))
+  const reactions = legacy ? await getMeta(commentReactionsKey(userId), d) : null
+  const at = threadTime(comments, userId, workoutId, reactions)
+  if (!at || d !== db) return
+  await updateSyncedMeta(userId, 'thread_seen', current => {
+    if (current?.[workoutId] >= at) return current
+    const next = mergeThreadSeen(current, { [workoutId]: at })
+    return next[workoutId] ? next : current
+  }, d)
+}
+
 export async function loadComments(workoutIds) {
-  const res = await withTimeout(supabase.rpc('comments_for', { p_workout_ids: workoutIds }))
+  const args = { p_workout_ids: workoutIds }
+  let res = await withTimeout(supabase.rpc('comments_for_viewer', args))
+  if (res.error?.code === 'PGRST202') res = await withTimeout(supabase.rpc('comments_for', args))
   return !res.error && Array.isArray(res.data) ? groupComments(res.data) : null
 }
 

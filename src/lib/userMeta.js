@@ -33,15 +33,16 @@
 import { cmpIsoAsc } from './cmp.js'
 import { mergeRpe } from './rpe.js'
 import { eligibleBadgeMap } from './personalBadges.js'
+import { mergeThreadSeen } from './threadSeen.js'
 import { mergeBody } from './body.js'
 
 // Синкаемые ключи. Значение — «род» ключа: локальный ключ в Dexie-meta это
 // `${kind}_${userId}`, серверный key — сам kind (владелец там колонкой).
 // ⚠️ Расширять ОДНОВРЕМЕННО с белым списком в upsert_user_meta (канон —
-// supabase/user-meta-fav.sql), иначе push упрется в `unknown user_meta key`.
+// supabase/migrations/20261225100000_thread_seen.sql), иначе push упрется в `unknown user_meta key`.
 // Новый род — В КОНЕЦ: push идет по порядку, и не накатанный на сервер род
 // падает последним, не мешая уже известным.
-export const SYNCED_KINDS = ['badges', 'prog', 'notif_seen_at', 'rpe', 'accent', 'fav', 'body']
+export const SYNCED_KINDS = ['badges', 'prog', 'notif_seen_at', 'rpe', 'accent', 'fav', 'body', 'thread_seen']
 
 // Локальный ключ персональной meta по роду и пользователю.
 export const metaKeyFor = (kind, userId) => `${kind}_${userId}`
@@ -93,6 +94,8 @@ export function mergeMetaValue({ kind, local, remote, localAt, remoteAt }) {
   if (remote == null) return local ?? null
   if (local == null) return remote
   switch (kind) {
+    case 'thread_seen':
+      return mergeThreadSeen(local, remote)
     case 'notif_seen_at':
       // Обе стороны — ISO-строка. Максимум = «прочитано» не откатывается назад.
       return cmpIsoAsc(local, remote) >= 0 ? local : remote

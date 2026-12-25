@@ -2,14 +2,13 @@ import Chevron from '../components/ui/Chevron.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getNotifications, getSeenAt, markAllSeen } from '../db/notifications.js'
-import { cmpIsoAsc } from '../lib/cmp.js'
 import { fmtWhen } from '../lib/dates.js'
 import { fmtMetricValue, fmtRecordValue } from '../lib/metric.js'
 import CardsSkeleton from '../components/ui/CardsSkeleton.jsx'
 import BackButton from '../components/ui/BackButton.jsx'
 import { getUsers } from '../db/repo.js'
 import { byGender } from '../lib/gender.js'
-import { filterNotifs, activeCategories } from '../lib/notifFilter.js'
+import { filterNotifs, activeCategories, isUnread, unreadCount } from '../lib/notifFilter.js'
 import { plural } from '../lib/plural.js'
 import { syncNow } from '../db/sync.js'
 import { myUnreadReplies } from '../lib/feedbackApi.js'
@@ -63,7 +62,7 @@ export default function NotificationsScreen({ user, onBack, onOpenFeedback, onOp
 
   // Непрочитанные и «прочитано» считаем по ПОЛНОМУ списку — фильтр-чипы влияют
   // только на рендер, но не гасят бейдж выборочно.
-  const unreadCount = items.filter((n) => cmpIsoAsc(seenRef.current, n.at) < 0).length
+  const unreadTotal = unreadCount(items, seenRef.current)
 
   // Фильтр-чипы: показываем только реально присутствующие категории. Если
   // выбранная категория опустела (данные изменились) — откатываемся на «Все».
@@ -105,7 +104,7 @@ export default function NotificationsScreen({ user, onBack, onOpenFeedback, onOp
 
       {!loading && items.length > 0 && (
         <div className="muted notif-count">
-          {unreadCount > 0 ? `${unreadCount} ${plural(unreadCount, 'новое', 'новых', 'новых')}` : 'все прочитано'}
+          {unreadTotal > 0 ? `${unreadTotal} ${plural(unreadTotal, 'новое', 'новых', 'новых')}` : 'все прочитано'}
         </div>
       )}
 
@@ -127,7 +126,7 @@ export default function NotificationsScreen({ user, onBack, onOpenFeedback, onOp
       )}
 
       {shown.map((n) => {
-        const unread = cmpIsoAsc(seenRef.current, n.at) < 0
+        const unread = isUnread(n, seenRef.current)
         const icon =
           n.type === 'mine' ? '🏆'
           : n.type === 'goal' ? '🎯'
@@ -192,7 +191,7 @@ export default function NotificationsScreen({ user, onBack, onOpenFeedback, onOp
               {n.type === 'comment' && (
                 <>
                   <div className="n-title">
-                    {n.mode === 'reply' ? 'Ответ на комментарий' : 'Комментарий к тренировке'} · <span className="hl">{n.who}</span>
+                    {n.mode === 'reply' ? 'Ответ на комментарий' : n.mode === 'mention' ? 'Упоминание в комментарии' : 'Комментарий к тренировке'} · <span className="hl">{n.who}</span>
                   </div>
                   <div className="n-text n-quote">«{n.text}»</div>
                 </>

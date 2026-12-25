@@ -28,7 +28,7 @@ vi.mock('./supabase.js', () => {
     }
     return b
   }
-  // RPC окна Ленты: comments_for, feed_pr_baseline, my_comment_reactions. Без обработчика — ошибка сервера.
+  // RPC окна Ленты: comments_for_viewer, feed_pr_baseline, my_comment_reactions. Без обработчика — ошибка сервера.
   async function rpc(name, args) {
     server.rpcCalls.push({ name, args })
     return server.rpc ? server.rpc(name, args) : { data: null, error: { message: 'no function' } }
@@ -143,12 +143,12 @@ describe('fetchFeed — запись кэша только при изменен
   })
 })
 
-describe('fetchFeed — комментарии окна (comments_for)', () => {
+describe('fetchFeed — комментарии окна (comments_for_viewer)', () => {
   const comment = (over = {}) => ({
     id: 'c1', workout_id: 'w1', user_id: 'x', author_name: 'Икс', author_known: true, author_avatar_url: 'https://a/x.jpg',
     body: 'Огонь', created_at: '2026-07-28T12:00:00.000Z', ...over,
   })
-  const rpcWith = (rows) => (name) => (name === 'comments_for' ? { data: rows, error: null } : { data: [], error: null })
+  const rpcWith = (rows) => (name) => (name === 'comments_for_viewer' ? { data: rows, error: null } : { data: [], error: null })
 
   it('один вызов на все карточки окна; комментарии ложатся в свои карточки', async () => {
     server.workouts.push({ id: 'w2', user_id: 'friend', performed_at: '2026-07-27', updated_at: '2026-07-27T10:00:00.000Z',
@@ -157,8 +157,8 @@ describe('fetchFeed — комментарии окна (comments_for)', () => {
 
     await fetchFeed(userId, db)
 
-    expect(server.rpcCalls.filter((c) => c.name === 'comments_for')).toEqual([
-      { name: 'comments_for', args: { p_workout_ids: ['w1', 'w2'] } },
+    expect(server.rpcCalls.filter((c) => c.name === 'comments_for_viewer')).toEqual([
+      { name: 'comments_for_viewer', args: { p_workout_ids: ['w1', 'w2'] } },
     ])
     expect((await db.feed.get('w1')).comments).toMatchObject([
       { id: 'c0', body: 'Первый' },
@@ -171,7 +171,7 @@ describe('fetchFeed — комментарии окна (comments_for)', () => {
     server.rpc = rpcWith([comment()])
     await fetchFeed(userId, db)
     server.workouts[0].updated_at = '2026-07-28T13:00:00.000Z' // окно изменилось → тяжелый запрос
-    server.rpc = (name) => (name === 'comments_for' ? { data: null, error: { message: 'timeout' } } : { data: [], error: null })
+    server.rpc = (name) => (name === 'comments_for_viewer' ? { data: null, error: { message: 'timeout' } } : { data: [], error: null })
 
     await fetchFeed(userId, db)
 

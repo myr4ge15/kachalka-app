@@ -56,6 +56,8 @@ export function normComment(r) {
     user_id: r.user_id ? String(r.user_id) : null,
     name: (r.author_name ?? '').trim() || 'Кто-то',
     known: Boolean(r.author_known),
+    mentioned_me: r.mentioned_me === true,
+    ...('last_reaction_at' in r ? { last_reaction_at: r.last_reaction_at } : {}),
     avatar_url: r.author_known ? (r.author_avatar_url ?? null) : null,
     body: r.body,
     created_at: r.created_at ?? null,

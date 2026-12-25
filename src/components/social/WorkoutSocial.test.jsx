@@ -4,11 +4,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import WorkoutSocial, { lastCommenters } from './WorkoutSocial.jsx'
-import { loadCommentMentionFriends, refreshCommentThread } from '../../db/comments.js'
+import { loadCommentMentionFriends, markThreadSeen, refreshCommentThread } from '../../db/comments.js'
 
 vi.mock('../../db/comments.js', () => ({
   postComment: vi.fn(), removeComment: vi.fn(), setCommentLike: vi.fn(), updateComment: vi.fn(),
   refreshCommentThread: vi.fn(),
+  markThreadSeen: vi.fn(async () => {}),
   loadCommentMentionFriends: vi.fn(),
 }))
 
@@ -30,6 +31,25 @@ const renderSocial = (props = {}) =>
   render(<WorkoutSocial workout={workout(COMMENTS)} me={me} isMe={false} onReact={vi.fn()} {...props} />)
 
 describe('WorkoutSocial — строка комментариев', () => {
+  it('отмечает открытую ветку и новые данные в ней, но не свернутую карточку', () => {
+    const { rerender } = renderSocial()
+    expect(markThreadSeen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '4 комментария' }))
+    expect(markThreadSeen).toHaveBeenCalledWith('me', 'w1', COMMENTS)
+    const next = [...COMMENTS, c('c5', 'u2', 'Дима')]
+    rerender(<WorkoutSocial me={me} workout={workout(next)} />)
+    expect(markThreadSeen).toHaveBeenLastCalledWith('me', 'w1', next)
+    fireEvent.click(screen.getByRole('button', { name: 'закрыть' }))
+    rerender(<WorkoutSocial me={me} workout={workout(COMMENTS)} />)
+    expect(markThreadSeen).toHaveBeenCalledTimes(2)
+  })
+  it('переход по пушу читает ветку, а режим наблюдателя нет', () => {
+    const { unmount } = renderSocial({ openThread: true, readOnly: true })
+    expect(markThreadSeen).not.toHaveBeenCalled()
+    unmount()
+    renderSocial({ openThread: true, focusCommentId: 'c3' })
+    expect(markThreadSeen).toHaveBeenCalledWith('me', 'w1', COMMENTS)
+  })
   it('ветка показывает автора, объем и упражнения с отметкой рекорда', () => {
     renderSocial({ openThread: true, workout: {
       ...workout(COMMENTS), user_name: 'Олег', tonnage: 500, exCount: 2, setCount: 4,

@@ -19,7 +19,7 @@ vi.mock('../lib/comments.js', async (orig) => ({
   reactComment: (...a) => api.reactComment(...a),
   deleteComment: (...a) => api.deleteComment(...a),
 }))
-const { postComment, updateComment, setCommentReaction, removeComment, overlayRecentComments, resetRecentComments, refreshCommentThread, loadCommentMentionFriends } =
+const { loadComments, postComment, updateComment, setCommentReaction, removeComment, overlayRecentComments, resetRecentComments, refreshCommentThread, loadCommentMentionFriends } =
   await import('./comments.js')
 
 const OLD = { id: 'c0', workout_id: 'w1', body: 'старый', created_at: '2026-10-19T09:00:00Z', like_count: 0, liked: false }
@@ -43,6 +43,13 @@ const feedComments = async () => (await db.feed.get('w1')).comments
 const memberComments = async () => (await getMeta('member_owner', db)).items.find((i) => i.id === 'w1').comments
 
 describe('db/comments', () => {
+  it('сохраняет отметки витрины и читает прежний контракт без новой RPC', async () => {
+    api.rpc = vi.fn().mockResolvedValueOnce({ data: [{ ...OLD, mentioned_me: true, last_reaction_at: NEW.created_at }] })
+      .mockResolvedValueOnce({ error: { code: 'PGRST202' } }).mockResolvedValueOnce({ data: [OLD] })
+    expect((await loadComments(['w1'])).get('w1')[0]).toMatchObject({ mentioned_me: true, last_reaction_at: NEW.created_at })
+    expect((await loadComments(['w1'])).get('w1')[0].id).toBe('c0')
+    expect(api.rpc).toHaveBeenLastCalledWith('comments_for', { p_workout_ids: ['w1'] })
+  })
   it('загружает друзей для данной тренировки и переживает старый сервер', async () => {
     vi.stubGlobal('navigator', { onLine: true })
     try {
@@ -65,7 +72,7 @@ describe('db/comments', () => {
       api.identity = vi.fn(async () => ({ id: null, known: true }))
       const params = { userId: 'me', workoutId: 'w1', ownerId: 'owner', signal: new AbortController().signal }
       await refreshCommentThread(params)
-      expect(api.rpc).toHaveBeenCalledWith('comments_for', { p_workout_ids: ['w1'] })
+      expect(api.rpc).toHaveBeenCalledWith('comments_for_viewer', { p_workout_ids: ['w1'] })
       expect((await feedComments()).map((c) => c.id)).toEqual(['c0', 'c1'])
       expect((await memberComments()).map((c) => c.id)).toEqual(['c0', 'c1'])
       await refreshCommentThread(params)

@@ -9,7 +9,7 @@ import { fmtWhen } from '../../lib/dates.js'
 import { summarizeReactions } from '../../lib/reactions.js'
 import { settleScroll } from '../../lib/scrollBox.js'
 import { onOnline, onResume } from '../../lib/appEvents.js'
-import { loadCommentMentionFriends, refreshCommentThread } from '../../db/comments.js'
+import { loadCommentMentionFriends, markThreadSeen, refreshCommentThread } from '../../db/comments.js'
 
 const THREAD_REFRESH_MS = 5000
 
@@ -28,6 +28,14 @@ export default function WorkoutSocial({ workout, me, isMe, onReact, onOpenMember
   const [mentionFriends, setMentionFriends] = useState(null)
   const scrollRef = useRef(null)
   const returnTop = useRef(initialScrollTop)
+  useEffect(() => {
+    if (!open || readOnly) return
+    const mark = () => {
+      if (!document.hidden) markThreadSeen(me.id, workout.id, workout.comments).catch(() => {})
+    }
+    mark()
+    return onResume(mark)
+  }, [open, readOnly, me.id, workout.id, workout.comments])
   useEffect(() => {
     if (!open || readOnly) return
     let current = true
