@@ -221,6 +221,18 @@ describe('latestPr после смены типа упражнения', () => {
   })
 })
 
+it('выводит сравнимые упражнения первыми, сохраняя приоритет жима внутри групп', () => {
+  const workouts = [22, 15].map(day => ({
+    performed_at: new Date(2026, 11, day, 12).toISOString(),
+    entries: (day === 22 ? ['a', 'b', 'c', 'd', 'e'] : ['d', 'e']).map(id => ({
+      exercise: { id, name: id, metric: 'weight', is_bench_lift: id === 'b' || id === 'e' },
+      sets: [{ weight: 50, reps: 8 }],
+    })),
+  }))
+  const { weekly } = buildHomeSummary({ workouts, now: new Date(2026, 11, 28) })
+  expect(weekly.rows.map(row => row.id)).toEqual(['e', 'd', 'b', 'a', 'c'])
+})
+
 it('оставляет пропуски в четырех полных неделях и пропускает разминку, блоки и повторы', () => {
   const workouts = [1, 8, 21, 28].map(day => ({
     performed_at: new Date(2026, 11, day, 12).toISOString(),

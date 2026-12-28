@@ -10,6 +10,36 @@ import { enterPin, tabbar, openTab, pickerItem, layoutProblems, seedAndLogin, sw
 const APP = '/kachalka-app/'
 const EXERCISE = 'Жим лежа (e2e)'
 
+test('поля подхода доступны до края и не делят касания с кнопками', async ({ page, context }) => {
+  await switchableOnline(context)
+  await seedAndLogin(page)
+  await page.getByRole('button', { name: 'Записать тренировку', exact: true }).click()
+  await page.getByRole('button', { name: 'Добавить упражнение' }).click()
+  await pickerItem(page, EXERCISE).click()
+  const inputs = page.locator('.exercise-card--active .set-row').first().locator('input')
+  await inputs.first().fill('103.75')
+  await inputs.nth(1).fill('12')
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  for (const width of [320, 360, 375, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const [date, time] = await page.locator('.wk-start input').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()))
+    expect(date.height).toBeGreaterThanOrEqual(44)
+    expect(time.height).toBeGreaterThanOrEqual(44)
+    expect(date.bottom <= time.top || date.right <= time.left).toBe(true)
+    for (const field of [inputs.first(), inputs.nth(1)]) {
+      await field.scrollIntoViewIfNeeded()
+      await expect.poll(() => field.evaluate(el => {
+        const r = el.getBoundingClientRect()
+        return el.scrollWidth <= el.clientWidth + 1 && [r.left + 1, r.right - 1].every(x =>
+          document.elementFromPoint(x, r.top + r.height / 2) === el)
+      })).toBe(true)
+    }
+  }
+  await inputs.first().clear()
+  await expect(inputs.first()).toBeFocused()
+  await expect(inputs.first()).toHaveCSS('outline-style', 'solid')
+})
+
 test('вход на телефоне сохраняет размеры полей, переносит имя и открывает формы сверху', async ({ page, context }) => {
   await switchableOnline(context)
   await page.setViewportSize({ width: 320, height: 568 })

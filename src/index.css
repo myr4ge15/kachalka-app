@@ -885,7 +885,8 @@ button.link-btn { min-height: 44px; display: inline-flex; align-items: center; j
   color: var(--muted); font-size: var(--fs-meta); font-weight: 600; cursor: pointer;
 }
 .wk-clear:active { color: var(--red); }
-.wk-start { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.wk-start { display: flex; flex-wrap: wrap; gap: 18px 8px; padding: 10px 0 5px; }
+.wk-start .date-chip { margin-top: 0; }
 .wk-start-error { margin: 4px 0 0; color: var(--red); font-size: var(--fs-small); }
 .date-chip {
   position: relative; display: inline-flex; align-items: center; gap: 6px;
@@ -1073,10 +1074,7 @@ button.link-btn { min-height: 44px; display: inline-flex; align-items: center; j
   color: var(--muted); font-size: 19px; font-weight: 600; cursor: pointer;
 }
 .stepper button:active { color: var(--acc-2); background: var(--acc-soft); }
-/* Зона тапа «−/+» добрана до 44px невидимо (РЕВЬЮ-КОДА-2026-10-02): на 2px наружу
-   (половина зазора до соседа) и на 4px внутрь — на край поля ввода, где цифр нет.
-   Видимая раскладка степпера не меняется. position:relative поднимает кнопку
-   над полем ввода, поэтому край поля отдается кнопке. */
+/* Расширение зоны кнопок вне редактора тренировки. */
 .stepper button { position: relative; }
 .stepper button::before { content: ''; position: absolute; top: 0; bottom: 0; }
 .stepper button:first-child::before { left: -2px; right: -4px; }
@@ -1103,6 +1101,44 @@ button.link-btn { min-height: 44px; display: inline-flex; align-items: center; j
 }
 .set-rm::before { content: ''; position: absolute; top: 0; bottom: 0; left: -2px; right: -12px; }
 .set-rm:active { color: var(--red); }
+
+/* В тренировке кнопки и поле занимают отдельные ячейки. За основу берем
+   ширину содержимого карточки, в том числе в правой колонке на планшете. */
+.workout-sets { container-type: inline-size; }
+.workout-sets :is(.sets-head, .set-row) {
+  --key: 44px;
+  --first: calc(50% - 20px);
+  grid-template-columns: 14px var(--first) minmax(0, 1fr) 26px;
+  gap: 3px;
+}
+.workout-sets.timed :is(.sets-head, .set-row) { --first: calc(50% - 29px); }
+.exercise-card.count .workout-sets :is(.sets-head, .set-row) {
+  grid-template-columns: 14px minmax(0, 1fr) 26px;
+  --key: 44px;
+}
+.workout-sets .stepper { grid-template-columns: var(--key) minmax(0, 1fr) var(--key); }
+.workout-sets .stepper button { width: 100%; }
+.workout-sets .stepper button::before { content: none; }
+.workout-sets .stepper input { border-radius: var(--r-xs); font-size: 20px; }
+.workout-sets .stepper input:focus {
+  outline: 2px solid var(--acc-2); outline-offset: -2px; background: var(--acc-soft);
+}
+.workout-sets .set-rm { width: 26px; }
+.workout-sets .set-rm::before { left: -3px; right: -15px; }
+@container (max-width: 331px) {
+  .workout-sets :is(.sets-head, .set-row) {
+    margin-inline: -5px;
+    --key: clamp(36px, calc(25cqi - 34.5px), 44px);
+  }
+  .workout-sets .stepper input[data-long] { font-size: 17px; }
+}
+@container (max-width: 299px) {
+  .workout-sets :is(.sets-head, .set-row) {
+    margin-inline: -10px;
+    --key: clamp(36px, calc(25cqi - 31.5px), 43px);
+  }
+  .workout-sets .stepper input[data-long] { font-size: 16px; }
+}
 
 /* Кнопки «добавить» — один рецепт (26.10.2026, аудит оформления): пунктирная рамка в цвет акцента,
    «+» иконкой, акцентный текст. Было пять вариантов (пунктир 1 и 1.5px, внутренняя обводка, ссылка). */
@@ -1920,6 +1956,10 @@ html[data-update]:not([data-composer]) .content { padding-top: 64px; }
 /* Период графика (неделя / месяц / все / диапазон) — общий .seg (26.10.2026), здесь только отступ. */
 .prog-periods { margin-bottom: 12px; }
 .prog-periods .seg-item { font-size: 14px; }
+.prog-period-choice .seg-item.on {
+  background: var(--surface-2); color: var(--text); font-weight: 800;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc-2) 65%, var(--border));
+}
 .prog-range { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .prog-range label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); color: var(--muted); flex: 1; min-width: 120px; }
 .prog-range input {
@@ -3571,7 +3611,12 @@ label.act.busy { opacity: .55; pointer-events: none; }
 .home-tags .day-tag { flex: none; white-space: nowrap; }
 .home-tags-measure { position: absolute; left: 0; width: max-content; visibility: hidden; pointer-events: none; }
 .home-tags-lab { flex: none; }
-.home-tags .home-tags-more { flex: none; color: var(--muted); border-color: var(--border); background: var(--surface-2); }
+.home-tags .home-tags-more {
+  display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px;
+  padding: 0; background: none; border: 0; font: inherit;
+}
+.home-tags-more .day-tag { color: var(--acc-2); border-color: var(--acc); background: var(--acc-soft); font-weight: 700; }
+.home-tags-more[aria-expanded="true"] .day-tag { color: var(--on-acc); background: var(--acc); }
 .home-tags-more { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
 .home-tags-bubble {
   position: absolute; z-index: 2; top: calc(100% + 6px); right: 0; max-width: 100%;
@@ -5372,6 +5417,7 @@ img.has-img, .avatar-lightbox-img { -webkit-touch-callout: none; -webkit-user-dr
   min-height: 68px; padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere;
 }
 .weekly-row small { margin-top: 4px; }
+.weekly-row.weekly-single { grid-template-columns: minmax(0, 1fr) 20% 16px; }
 .weekly-row > svg { max-width: 100%; color: var(--acc-2); }
 .weekly-row > b { min-width: 3.5em; text-align: right; }
 .weekly-row .up { color: var(--green); }

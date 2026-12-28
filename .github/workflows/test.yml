@@ -142,12 +142,12 @@ jobs:
           E2E_PWA: ${{ matrix.suite == 'pwa' && '1' || '' }}
         run: npm run test:e2e -- ${{ matrix.args }}
 
-      - name: Главная и прогресс для README
+        - name: Главная, запись и прогресс для README
         if: matrix.suite == 'chromium-1' && contains(github.event.head_commit.message, '[shots:progress]')
         run: |
-          npm run shots:readme -- home progress-overview progress-chart
+            npm run shots:readme -- home workout progress-overview progress-chart
           mkdir -p desk-previews
-          cp docs/screenshots/home.png docs/screenshots/progress-{overview,chart}.png desk-previews/
+            cp docs/screenshots/{home,workout,progress-overview,progress-chart}.png desk-previews/
         shell: bash
 
       - name: Снимки мобильных сценариев

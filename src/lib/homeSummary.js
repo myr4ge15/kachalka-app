@@ -162,9 +162,11 @@ function weeklyProgress(sorted, shapes, now) {
       rows.set(id, row)
     }
   }
+  // Для тоннажа и лучшего подхода недели заполнены одними и теми же подходами.
+  const comparable = row => Number(row.loads[2] != null && row.loads[3] != null)
   return {
     from: progressDate(end - 28), to: progressDate(end - 1),
-    rows: [...rows.values()].sort((a, b) => Number(b.bench) - Number(a.bench)),
+    rows: [...rows.values()].sort((a, b) => comparable(b) - comparable(a) || Number(!!b.bench) - Number(!!a.bench)),
   }
 }
 

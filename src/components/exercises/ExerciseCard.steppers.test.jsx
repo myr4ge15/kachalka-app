@@ -26,6 +26,12 @@ const step = (group, sign) => fireEvent.click(within(screen.getByRole('group', {
   .getByRole('button', { name: sign === '+' ? /^Больше/ : /^Меньше/ }))
 
 describe('ExerciseCard — степперы', () => {
+  it('сохраняет длинный вес и удаляет подход его собственным крестиком', () => {
+    const cb = renderCard(entry('weight', [{ weight: 103.75, reps: 6 }, { weight: 100, reps: 8 }]))
+    expect(screen.getByDisplayValue('103.75')).toHaveAttribute('data-long', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить подход 2' }))
+    expect(cb.onRemoveSet).toHaveBeenCalledWith(0, 1)
+  })
   it('вес ±1,25 и повторы ±1; ввод запятой — точкой', () => {
     const cb = renderCard(entry('weight', [{ weight: 60, reps: 8 }]))
     step('Подход 1, вес', '+'); step('Подход 1, вес', '−')

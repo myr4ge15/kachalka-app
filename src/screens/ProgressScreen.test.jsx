@@ -47,6 +47,8 @@ describe('ProgressScreen — ориентир цели', () => {
     vi.mocked(useLiveQuery).mockImplementation(fn => String(fn).includes('getWorkouts') ? records : [])
     const open = vi.fn()
     render(<ProgressScreen user={{ id: 'u1' }} onOpenWorkout={open} />)
+    expect(screen.getByRole('group', { name: 'Период' })).toHaveClass('prog-period-choice')
+    expect(screen.getByRole('button', { name: 'Все' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: /^Открыть тренировки за/ }))
     if (count > 1) {
       const choices = screen.getAllByRole('button', { name: /^Тренировка / })

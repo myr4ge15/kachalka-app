@@ -49,23 +49,22 @@ function LastWorkoutTags({ tags }) {
     const row = rowRef.current
     const label = row.querySelector('.home-tags-lab')
     const chips = [...row.querySelectorAll('[data-muscle-chip]')]
-    const counter = row.querySelector('.home-tags-measure')
+    const counters = [...row.querySelectorAll('[data-counter]')]
     function measure() {
       if (!row.clientWidth) return
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0
       const available = row.clientWidth - label.getBoundingClientRect().width - (parseFloat(getComputedStyle(label).marginRight) || 0)
       const widths = chips.map(chip => chip.getBoundingClientRect().width + gap)
-      const reserve = counter.getBoundingClientRect().width + gap
       let used = widths.reduce((total, width) => total + width, 0)
       let count = widths.length
-      while (count && used + (count < tags.length ? reserve : 0) > available) {
+      while (count && used + (count < tags.length ? counters[count].getBoundingClientRect().width + gap : 0) > available) {
         used -= widths[--count]
       }
       setShown(count)
     }
     measure()
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
-    for (const node of [row, label, counter, ...chips]) observer?.observe(node)
+    for (const node of [row, label, ...counters, ...chips]) observer?.observe(node)
     window.addEventListener('resize', measure)
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure) }
   }, [tags])
@@ -73,17 +72,21 @@ function LastWorkoutTags({ tags }) {
   return (
     <div className="home-tags" ref={rowRef}>
       <span className="home-tags-lab">В прошлый раз:</span>
-      <span aria-hidden="true" className="day-tag home-tags-more home-tags-measure">+{tags.length}</span>
+      {Array.from({ length: Math.min(TAGS_SHOWN + 1, tags.length) }, (_, i) => (
+        <span key={i} aria-hidden="true" data-counter="" className="home-tags-more home-tags-measure">
+          <span className="day-tag">+{tags.length - i}</span>
+        </span>
+      ))}
       {tags.slice(0, TAGS_SHOWN).map((s, index) => (
         <span key={s} data-muscle-chip="" aria-hidden={index >= shown || undefined}
           className={`day-tag tag-${tagSlug(majorOf(s) ?? s)}${index >= shown ? ' home-tags-measure' : ''}`}>{labelOf(s)}</span>
       ))}
       {extra > 0 && (
-        <button type="button" className="day-tag home-tags-more" aria-label="Все мышцы прошлой тренировки"
+        <button type="button" className="home-tags-more" aria-label="Все мышцы прошлой тренировки"
           aria-expanded={expanded} {...bind()} onBlur={() => setExpanded(false)}
           onKeyDown={(e) => { if (e.key === 'Escape') setExpanded(false) }}
           onClick={() => { if (!wasLong()) setExpanded((open) => !open) }}>
-          +{extra}
+          <span className="day-tag">+{extra}</span>
         </button>
       )}
       {expanded && extra > 0 && <div className="home-tags-bubble" role="status">{tags.map(labelOf).join(', ')}</div>}
@@ -553,16 +556,24 @@ function WeeklyProgress({ weekly, onBrowse }) {
             <button className={'seg-item' + (!tonnage ? ' on' : '')} aria-pressed={!tonnage} onClick={() => setTonnage(false)}>Лучший подход</button>
             <button className={'seg-item' + (tonnage ? ' on' : '')} aria-pressed={tonnage} onClick={() => setTonnage(true)}>Тоннаж</button>
           </div>
-          <div className="weekly-caption">Две последние полные недели</div>
+          <div className="weekly-caption">График за 4 недели · сравнение двух последних</div>
           {rows.slice(0, 3).map(row => {
             const values = tonnage ? row.loads : row.best
             const [before, after] = values.slice(-2)
             const pct = before && after ? Math.round((after / before - 1) * 100) : null
             const label = n => n == null ? '—' : fmtNum(Math.round(n * 100) / 100)
-            return <button key={row.id} className="weekly-row" onClick={() => browse(row.id)}>
-              <span><b>{row.name}</b><small>{label(before)} → {label(after)} кг</small></span>
+            const last = values.findLastIndex(v => v != null)
+            const week = localDate(weekly.from)
+            week.setDate(week.getDate() + last * 7)
+            return <button key={row.id} className={'weekly-row' + (pct == null ? ' weekly-single' : '')} onClick={() => browse(row.id)}>
+              <span><b>{row.name}</b>
+                {pct == null ? <>
+                  {last >= 0 && <small>{week.getDate()} {shortMonth(week)} · {label(values[last])} кг</small>}
+                  <small>Нет сравнения</small>
+                </> : <small>{label(before)} → {label(after)} кг</small>}
+              </span>
               <Sparkline values={values} />
-              <b className={pct > 0 ? 'up' : pct < 0 ? 'down' : ''}>{pct == null ? '—' : (pct > 0 ? '+' : '') + pct + '%'}</b>
+              {pct != null && <b className={pct > 0 ? 'up' : pct < 0 ? 'down' : ''}>{(pct > 0 ? '+' : '') + pct + '%'}</b>}
               <Chevron size={16} />
             </button>
           })}

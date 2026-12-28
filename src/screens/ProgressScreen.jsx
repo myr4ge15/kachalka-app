@@ -296,7 +296,7 @@ export default function ProgressScreen({
             </select>
           </label>
 
-          <div className="seg prog-periods" role="group" aria-label="Период">
+          <div className="seg prog-periods prog-period-choice" role="group" aria-label="Период">
             {PERIODS.map((p) => (
               <button
                 key={p.id}

@@ -256,6 +256,7 @@ export default function ExerciseCard({
 
       {planNote && <p className="muted plan-note">{planNote}</p>}
       {entry.planContext && <details><summary>Заметки к плану</summary><p className="plan-note">{entry.planContext}</p></details>}
+      <div className={isTime ? 'workout-sets timed' : 'workout-sets'}>
       <div className="sets-head">
         {count
           ? <><span>#</span><span>{valLabel}</span><span></span></>
@@ -312,6 +313,7 @@ export default function ExerciseCard({
         </div>
       ))}
 
+      </div>
       {isDistance && (
         <p className="set-pace muted" aria-live="polite">
           {pace ? `Темп: ${fmtPace(pace)}` : 'Укажи км и время — посчитаю темп'}
@@ -369,7 +371,7 @@ function AddSetButton({ onClick, short = false }) {
 // выделения, и выделить значение на тапе там нельзя. Тап выделяет число целиком.
 function SetInput(props) {
   const select = useSelectOnFocus()
-  return <input type="text" autoComplete="off" {...props} {...select} />
+  return <input type="text" autoComplete="off" data-long={String(props.value).length >= 6 || undefined} {...props} {...select} />
 }
 
 function GearIcon() {

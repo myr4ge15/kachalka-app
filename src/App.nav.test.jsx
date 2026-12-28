@@ -392,6 +392,8 @@ describe('App: интенты «Тренировок»', () => {
 
   it('список шаблонов — «+» рабочая, но спокойная', async () => {
     await boot()
+    expect(document.querySelector('.tab-add')).toHaveClass('tab-add--calm')
+    expect(document.querySelector('.tab-add')).not.toBeDisabled()
     tab('Тренировки'); await settle()
     act(() => seen.history.onCalmChange(true)); await settle()
     expect(document.querySelector('.tab-add')).toHaveClass('tab-add--calm')

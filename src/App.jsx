@@ -576,7 +576,7 @@ export default function App() {
             ВСЕГДА (v6.0.4, в т.ч. на вложенных роутах); когда хаб занят (композер /
             экспорт) — утоплен и неактивен, см. lib/quickAdd.js fabState. */}
         <AddFab onClick={startNewWorkout} sunk={fabState({ busy: historyBusy }) === 'sunk'} active={newActive}
-          calm={fabState({ busy: historyBusy, calm: isNested(tab) || historyCalm }) === 'calm'} />
+          calm={fabState({ busy: historyBusy, calm: tab === 'home' || isNested(tab) || historyCalm }) === 'calm'} />
         <button
           className={tab === 'feed' || tab === 'member' ? 'tab active' : 'tab'}
           aria-current={tab === 'feed' || tab === 'member' ? 'page' : undefined}

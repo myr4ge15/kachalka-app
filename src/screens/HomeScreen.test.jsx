@@ -325,6 +325,7 @@ it('сравнивает полные недели и передает упра�
   const weekly = { from: '2026-11-30', to: '2026-12-27', rows: [
     { id: 'a', name: 'Жим штанги', loads: [null, 200, 300, 450], best: [null, 50, 60, 60] },
     { id: 'b', name: 'Жим ногами', loads: [null, null, 500, null], best: [null, null, 100, null] },
+    { id: 'c', name: 'Тяга', loads: [null, 420, null, null], best: [null, 70, null, null] },
   ] }
   vi.mocked(useLiveQuery).mockReturnValue({ ...readyHome, summary: { ...readyHome.summary, weekly } })
   render(<HomeScreen user={user} onBrowseProgress={onBrowseProgress} monthlyAutoBlocked />)
@@ -332,9 +333,14 @@ it('сравнивает полные недели и передает упра�
   expect(controls.firstElementChild).toHaveTextContent('Лучший подход')
   expect(controls.lastElementChild).toHaveTextContent('Тоннаж')
   expect(controls.firstElementChild).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('График за 4 недели · сравнение двух последних')).toBeVisible()
+  expect(screen.getAllByText('Нет сравнения')).toHaveLength(2)
+  expect(screen.getByText('14 дек · 100 кг')).toBeVisible()
+  expect(screen.getByText('7 дек · 70 кг')).toBeVisible()
   fireEvent.click(screen.getByText('60 → 60 кг'))
   expect(onBrowseProgress).toHaveBeenCalledWith({ exerciseId: 'a', tonnage: false, weekly: true })
   fireEvent.click(screen.getByText('Тоннаж'))
+  expect(screen.getByText('7 дек · 420 кг')).toBeVisible()
   fireEvent.click(screen.getByText('+50%'))
   expect(onBrowseProgress).toHaveBeenCalledWith({ exerciseId: 'a', tonnage: true, weekly: true })
   fireEvent.click(screen.getByText('Лучший подход'))
