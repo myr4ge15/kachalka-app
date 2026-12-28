@@ -59,6 +59,51 @@ describe('splashUpdateUi', () => {
     expect($('splash-upd-value').textContent).toBe('30%')
   })
 
+  it.each([0, 0.25, 0.75, 0.76, 0.85])('дуга из фазы %s доезжает до верха до показа процентов', phase => {
+    const frames = []
+    const ui = splashUpdateUi(document, $('splash'), { now: () => 0, raf: fn => frames.push(fn) })
+    const ring = document.querySelector('.splash-upd-ring')
+    ring.getAnimations = () => [{ animationName: 'splash-ring-spin', effect: { getComputedTiming: () => ({ progress: phase }) } }]
+    const fill = $('splash-upd-fill')
+    const value = $('splash-upd-value')
+    fill.style.strokeDashoffset = '76'
+    ui.start('1.2.0')
+    ui.progress({ pct: 3 })
+    const head = () => parseFloat(ring.style.transform.slice(7)) + 1 - Number(fill.style.strokeDashoffset) / 100
+    expect(head()).toBeCloseTo(phase + 0.24)
+    frames.shift()(60)
+    expect(head()).toBeGreaterThanOrEqual(phase + 0.24 - 1e-6)
+    expect(head()).toBeLessThanOrEqual(Math.ceil(phase + 0.24) + 1e-6)
+    expect(Number(fill.style.strokeDashoffset)).toBeGreaterThan(76)
+    ui.progress({ pct: 45 })
+    expect(value.textContent).toBe('')
+    expect(frames).toHaveLength(1)
+    frames.shift()(400)
+    expect(ring.style.transform).toBe('')
+    expect(value.textContent).toBe('0%')
+    frames.shift()(416)
+    expect(Number(fill.style.strokeDashoffset)).toBeLessThan(100)
+    for (let t = 432; frames.length && t < 3000; t += 16) frames.shift()(t)
+    expect(value.textContent).toBe('45%')
+  })
+
+  it('быстрая установка без промежуточных процентов тоже ждет довода до 12 часов', async () => {
+    const frames = []
+    const tm = timers()
+    const ui = splashUpdateUi(document, $('splash'), { now: () => 0, raf: fn => frames.push(fn), setTimer: tm.setTimer })
+    const ring = document.querySelector('.splash-upd-ring')
+    ring.getAnimations = () => [{ animationName: 'splash-ring-spin', effect: { getComputedTiming: () => ({ progress: 0.77 }) } }]
+    $('splash-upd-fill').style.strokeDashoffset = '76'
+    ui.start('1.2.0')
+    const done = ui.installing()
+    frames.shift()(300)
+    expect($('splash-upd-value').textContent).toBe('')
+    for (let t = 316; frames.length && t < 2500; t += 16) frames.shift()(t)
+    expect($('splash-upd-value').textContent).toBe('100%')
+    tm.run(INSTALL_HOLD_MS)
+    await done
+  })
+
   it('полоска догоняет загрузку по кадрам, не обгоняет и не откатывается (fb_afd6d919)', () => {
     const frames = []
     let t = 0

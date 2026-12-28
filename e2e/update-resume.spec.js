@@ -126,7 +126,7 @@ test('после загрузки целевой версии кольцо га�
   await expect(page.locator('#splash')).toHaveCount(0)
 })
 
-test('первый процент начинает заливку с 12 часов при любом угле вращения', async ({ page }) => {
+test('дуга плавно доезжает до 12 часов из разных положений до начала заливки', async ({ page }) => {
   await page.goto('./')
   const results = await page.evaluate(async () => {
     const { splashUpdateUi } = await import('/kachalka-app/src/lib/splashBoot.js')
@@ -137,27 +137,46 @@ test('первый процент начинает заливку с 12 часо
       document.querySelector('#splash')?.remove()
       const root = template.cloneNode(true)
       document.body.prepend(root)
-      const ui = splashUpdateUi(document, root)
+      const frames = []
+      const ui = splashUpdateUi(document, root, { now: () => 0, raf: fn => frames.push(fn) })
       const ring = root.querySelector('.splash-upd-ring')
       const fill = root.querySelector('#splash-upd-fill')
       ui.start('2.3.0')
       const spin = ring.getAnimations()[0]
       await spin.ready
+      spin.pause()
       spin.currentTime = phase
       ui.progress({ pct: 0 })
       const before = getComputedStyle(ring).transform
       ui.progress({ pct: 3 })
+      const initial = getComputedStyle(ring).transform
+      const matrix = new DOMMatrix(before)
+      const handoff = new DOMMatrix(initial)
+      const jump = Math.hypot(matrix.a - handoff.a, matrix.b - handoff.b)
+      frames.shift()(80)
+      const middle = getComputedStyle(ring).transform
+      const midOffset = parseFloat(getComputedStyle(fill).strokeDashoffset)
+      const midValue = root.querySelector('#splash-upd-value').textContent
+      frames.shift()(400)
       const after = getComputedStyle(ring).transform
+      const topOffset = parseFloat(getComputedStyle(fill).strokeDashoffset)
+      for (let t = 416; frames.length && t < 1000; t += 16) frames.shift()(t)
       const start = fill.getPointAtLength(0).matrixTransform(fill.getCTM())
       const center = new DOMPoint(72, 72).matrixTransform(fill.getCTM())
-      samples.push({ before, after, dx: start.x - center.x, dy: start.y - center.y,
+      samples.push({ before, jump, middle, midOffset, midValue, after, topOffset, dx: start.x - center.x, dy: start.y - center.y,
         offset: parseFloat(getComputedStyle(fill).strokeDashoffset) })
     }
     return samples
   })
   expect(new Set(results.map(sample => sample.before)).size).toBe(3)
   for (const sample of results) {
+    expect(sample.jump).toBeLessThan(0.0001)
+    expect(sample.middle).not.toBe(sample.before)
+    expect(sample.midOffset).toBeGreaterThan(76)
+    expect(sample.midOffset).toBeLessThan(100)
+    expect(sample.midValue).toBe('')
     expect(sample.after).toBe('none')
+    expect(sample.topOffset).toBe(100)
     expect(sample.dx).toBeCloseTo(0, 2)
     expect(sample.dy).toBeLessThan(0)
     expect(sample.offset).toBe(97)

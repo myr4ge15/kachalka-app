@@ -4102,7 +4102,8 @@ label.act.busy { opacity: .55; pointer-events: none; }
 .splash-upd-track { opacity: .16; }
 #splash-upd-fill, .splash-upd-check { stroke-dasharray: 100; stroke-dashoffset: 100; }
 #splash-upd-value { color: var(--text); }
-.splash-upd-bar--busy .splash-upd-ring { transform-origin: center; animation: splash-ring-spin 1.3s linear infinite; }
+.splash-upd-ring { transform-origin: center; }
+.splash-upd-bar--busy .splash-upd-ring { animation: splash-ring-spin 1.3s linear infinite; }
 .splash-upd-bar--busy #splash-upd-fill { stroke-dashoffset: 76; }
 @keyframes splash-ring-spin { to { transform: rotate(360deg); } }
 .splash-upd-cap { margin: 0; font: 600 var(--fs-small)/1.4 Onest, sans-serif; color: var(--muted); }

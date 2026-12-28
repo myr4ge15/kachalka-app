@@ -135,8 +135,30 @@ export function splashUpdateUi(doc, root, {
   let finishSpeed = 0
   let first = null
   let onFull = null // ждет installing(): полоска на 100%
-  // После первого процента снова действует исходный поворот SVG на −90°.
-  const stopSpinner = () => bar.classList.remove('splash-upd-bar--busy')
+  const ring = bar.querySelector('.splash-upd-ring')
+  let align = null
+  const stopSpinner = () => {
+    if (!bar.classList.contains('splash-upd-bar--busy')) return
+    const spin = !reduce && frame && ring?.getAnimations?.().find(a => a.animationName === 'splash-ring-spin')
+    const phase = spin?.effect?.getComputedTiming().progress
+    if (Number.isFinite(phase)) {
+      // Фаза CSS задает хвост дуги. Ее передний край идет по часовой стрелке
+      // до ближайших 12 часов, хвост догоняет его в той же точке.
+      const arc = 1 - parseFloat(doc.defaultView.getComputedStyle(fill).strokeDashoffset) / 100
+      const end = Math.ceil(phase + arc)
+      const duration = 120 + 260 * (end - phase - arc)
+      const start = now()
+      align = t => {
+        const u = Math.max(0, Math.min(1, (t - start) / duration))
+        const remaining = (1 - u) ** 2 * (1 + u)
+        ring.style.transform = u === 1 ? '' : `rotate(${end - (end - phase) * remaining}turn)`
+        fill.style.strokeDashoffset = String(100 * (1 - arc * remaining))
+        return u === 1
+      }
+      align(start)
+    }
+    bar.classList.remove('splash-upd-bar--busy')
+  }
   const paint = () => {
     fill.style.strokeDashoffset = String(100 - shown)
     value.textContent = Math.floor(shown) + '%'
@@ -149,6 +171,14 @@ export function splashUpdateUi(doc, root, {
     }
   }
   const tick = (t) => {
+    if (align) {
+      if (align(t)) {
+        align = null
+        paint()
+      }
+      frame(tick)
+      return
+    }
     const dt = last ? t - last : 16
     shown = finishSpeed
       ? Math.min(100, shown + finishSpeed * Math.min(dt, 100) / 1000)
@@ -186,8 +216,10 @@ export function splashUpdateUi(doc, root, {
       const t = now()
       if (!first) {
         first = { t, pct: p.pct }
-        shown = target = p.pct
-        paint()
+        if (!align && !onFull) {
+          shown = target = p.pct
+          paint()
+        }
       } else if (p.pct < 100 && t - first.t >= 500 && p.pct > first.pct) pace = ((p.pct - first.pct) / (t - first.t)) * 1000
       moveTo(p.pct)
       bar.setAttribute('aria-valuenow', String(target))
@@ -207,7 +239,6 @@ export function splashUpdateUi(doc, root, {
       shown = 100
       paint()
       cap.textContent = 'Устанавливаем…'
-      const ring = bar.querySelector('.splash-upd-ring')
       const check = bar.querySelector('.splash-upd-check')
       const fade = { opacity: [1, 0] }
       if (check.animate && !reduce) {
