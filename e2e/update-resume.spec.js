@@ -126,7 +126,7 @@ test('после загрузки целевой версии кольцо га�
   await expect(page.locator('#splash')).toHaveCount(0)
 })
 
-test('первый процент продолжает дугу с текущего угла вращения', async ({ page }) => {
+test('первый процент начинает заливку с 12 часов при любом угле вращения', async ({ page }) => {
   await page.goto('./')
   const results = await page.evaluate(async () => {
     const { splashUpdateUi } = await import('/kachalka-app/src/lib/splashBoot.js')
@@ -148,19 +148,18 @@ test('первый процент продолжает дугу с текуще�
       const before = getComputedStyle(ring).transform
       ui.progress({ pct: 3 })
       const after = getComputedStyle(ring).transform
-      const initialOffset = parseFloat(getComputedStyle(fill).strokeDashoffset)
-      await Promise.all(fill.getAnimations().map(animation => animation.finished))
-      samples.push({ before, after, paused: spin.playState, initialOffset,
-        endOffset: parseFloat(getComputedStyle(fill).strokeDashoffset) })
+      const start = fill.getPointAtLength(0).matrixTransform(fill.getCTM())
+      const center = new DOMPoint(72, 72).matrixTransform(fill.getCTM())
+      samples.push({ before, after, dx: start.x - center.x, dy: start.y - center.y,
+        offset: parseFloat(getComputedStyle(fill).strokeDashoffset) })
     }
     return samples
   })
+  expect(new Set(results.map(sample => sample.before)).size).toBe(3)
   for (const sample of results) {
-    expect(sample.after).toBe(sample.before)
-    expect(sample.after).not.toBe('none')
-    expect(sample.paused).toBe('paused')
-    expect(sample.initialOffset).toBeCloseTo(76)
-    expect(sample.endOffset).toBe(97)
+    expect(sample.after).toBe('none')
+    expect(sample.dx).toBeCloseTo(0, 2)
+    expect(sample.dy).toBeLessThan(0)
+    expect(sample.offset).toBe(97)
   }
-  expect(new Set(results.map(sample => sample.after)).size).toBe(3)
 })

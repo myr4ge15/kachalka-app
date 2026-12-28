@@ -550,9 +550,8 @@ function WeeklyProgress({ weekly, onBrowse }) {
       <div className="card">
         {rows.length > 0 && <>
           <div className="seg" role="group" aria-label="Показатель">
-            {['Тоннаж', 'Лучший подход'].map((name, index) =>
-              <button key={name} className={'seg-item' + (tonnage === !index ? ' on' : '')}
-                aria-pressed={tonnage === !index} onClick={() => setTonnage(!index)}>{name}</button>)}
+            <button className={'seg-item' + (!tonnage ? ' on' : '')} aria-pressed={!tonnage} onClick={() => setTonnage(false)}>Лучший подход</button>
+            <button className={'seg-item' + (tonnage ? ' on' : '')} aria-pressed={tonnage} onClick={() => setTonnage(true)}>Тоннаж</button>
           </div>
           <div className="weekly-caption">Две последние полные недели</div>
           {rows.slice(0, 3).map(row => {

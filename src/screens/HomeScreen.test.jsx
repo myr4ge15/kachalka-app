@@ -328,6 +328,9 @@ it('сравнивает полные недели и передает упра�
   ] }
   vi.mocked(useLiveQuery).mockReturnValue({ ...readyHome, summary: { ...readyHome.summary, weekly } })
   render(<HomeScreen user={user} onBrowseProgress={onBrowseProgress} monthlyAutoBlocked />)
+  const controls = screen.getByRole('group', { name: 'Показатель' })
+  expect(controls.firstElementChild).toHaveTextContent('Лучший подход')
+  expect(controls.lastElementChild).toHaveTextContent('Тоннаж')
   fireEvent.click(screen.getByText('+50%'))
   expect(onBrowseProgress).toHaveBeenCalledWith({ exerciseId: 'a', tonnage: true, weekly: true })
   fireEvent.click(screen.getByText('Лучший подход'))
