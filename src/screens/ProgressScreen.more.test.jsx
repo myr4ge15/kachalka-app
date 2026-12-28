@@ -54,7 +54,7 @@ function setup(props = {}) {
   ]
   return render(<ProgressScreen user={{ id: 'u1' }} {...props} />)
 }
-const select = () => screen.getByRole('combobox')
+const select = () => screen.getByRole('combobox', { name: 'Упражнение' })
 
 describe('ProgressScreen — упражнение и метрика', () => {
   it('по умолчанию — жим (🏅): кг, подсказка графика, точки рекорда и динамики', () => {
@@ -91,7 +91,7 @@ describe('ProgressScreen — упражнение и метрика', () => {
 describe('ProgressScreen — периоды', () => {
   it('неделя оставляет свежее, месяц — тоже без старого; «Все» возвращает', () => {
     setup()
-    const table = () => screen.getByText('По дням').parentElement
+    const table = () => screen.getByRole('heading', { name: 'По дням' }).parentElement
     expect(within(table()).getAllByText(/1ПМ/).length).toBe(2)
     fireEvent.click(screen.getByRole('button', { name: 'Неделя' }))
     expect(within(table()).getAllByText(/1ПМ/).length).toBe(1)

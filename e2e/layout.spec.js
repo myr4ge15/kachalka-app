@@ -475,6 +475,8 @@ test('кнопки на главных экранах не выходят за �
   await expect(page.getByLabel('Группировка')).toHaveValue('week')
   await expect(page.getByRole('button', { name: 'Тоннаж', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.screenshot({ path: 'desk-previews/fb_9c8ebeda-progress.png' })
+  await page.locator('.prog-table-title').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'desk-previews/fb_9c8ebeda-chart.png' })
   await page.getByLabel('Группировка').selectOption('day')
   await page.getByRole('button', { name: 'Лучший подход', exact: true }).click()
   await expectTidy(page, 'Прогресс')

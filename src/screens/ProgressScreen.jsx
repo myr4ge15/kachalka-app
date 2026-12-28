@@ -438,14 +438,7 @@ export default function ProgressScreen({
                         ifOverflow="extendDomain"
                       />
                     )}
-                    {weighted && <div className="weekly-heading">
-                  <h3>{metricLabel}, кг</h3>
-                  <select aria-label="Группировка" value={weekly ? 'week' : 'day'} onChange={e => setByWeek(e.target.value === 'week')}>
-                    <option value="day">По дням</option>
-                    <option value="week">По неделям</option>
-                  </select>
-                </div>}
-                {goalGuide && (
+                    {goalGuide && (
                       <ReferenceLine
                         y={goalGuide.target}
                         stroke={c.goal}

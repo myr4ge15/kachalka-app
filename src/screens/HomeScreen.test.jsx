@@ -103,7 +103,7 @@ describe('HomeScreen', () => {
     expect(screen.getByRole('heading', { name: fmtHomeTitle() })).toHaveClass('tab-title')
   })
 
-  it('показывает теги прошлой тренировки, спад тоннажа и цель по повторам', () => {
+  it('показывает теги прошлой тренировки, переход к графикам и цель по повторам', () => {
     const onNavigate = vi.fn()
     vi.mocked(useLiveQuery).mockReturnValue({
       ...readyHome,
@@ -150,7 +150,7 @@ describe('HomeScreen', () => {
     } finally {
       vi.useRealTimers()
     }
-    expect(screen.getByText(/▼ -10%/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Все упражнения' })).toBeInTheDocument()
     expect(screen.getByText(/целевой вес взят/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Все группы готовы к нагрузке/ }))
     expect(onNavigate).toHaveBeenCalledWith('freshness')
@@ -263,7 +263,7 @@ describe('HomeScreen', () => {
   it('v6.5.1: тренировки в плитке — за 30 дней; пояснение Ритма по кнопке «Как читать график»', () => {
     vi.mocked(useLiveQuery).mockReturnValue(readyHome)
     render(<HomeScreen user={user} onNavigate={vi.fn()} />)
-    expect(screen.getByText(/3 трен\. за 30 дн\./)).toBeInTheDocument()
+    expect(screen.getByText('За 30 дней').parentElement).toHaveTextContent('3 тренировки')
     expect(screen.queryByText(/Один столбик — одна неделя/)).toBeNull()
     const help = screen.getByRole('button', { name: /Как читать график/ })
     expect(help).toHaveAttribute('aria-expanded', 'false')
