@@ -37,7 +37,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = path.join(ROOT, 'docs', 'screenshots')
 const VIEWPORT = { width: 393, height: 769 }
 const SCALE = 2
-const ACCENT = { id: 'custom', hue: 205 } // бирюзовый, как на прежних скриншотах
+const ACCENT = { id: 'violet' } // как на снимках установки PWA
 const ALL = ['home', 'recovery', 'recovery-exercises', 'recovery-volume', 'workout', 'progress-overview', 'progress-chart',
   'feed', 'rating', 'run', 'achievements', 'login', 'forgot-pin', 'join-form', 'join-pending', 'circle', 'friends']
 const only = process.argv.slice(2)
@@ -391,7 +391,7 @@ async function main() {
     }
 
     if (want('achievements')) {
-      await page.getByRole('button', { name: 'Открыть профиль' }).click()
+      await tab('Профиль')
       await page.getByRole('button', { name: /Достижения/ }).click()
       await shot('achievements')
     }
@@ -401,7 +401,7 @@ async function main() {
       const roster = await page.evaluate(async () => (await import('/kachalka-app/src/db/local.js')).loginDb.users.toArray())
       const av = new Map(roster.map((u) => [u.id, u.avatar_url]))
       FAKE_RPC.fc_members = FAKE_RPC.fc_members.map((m) => ({ ...m, avatar_url: av.get(m.user_id) ?? null }))
-      await page.getByRole('button', { name: 'Открыть профиль' }).click()
+      await tab('Профиль')
       await page.getByRole('button', { name: /Мой круг/ }).click()
       await page.getByRole('button', { name: 'Мой код в круг' }).click() // свернут, если в круге есть люди
       await page.getByTestId('fc-code').waitFor()
@@ -416,7 +416,7 @@ async function main() {
       const roster = await page.evaluate(async () => (await import('/kachalka-app/src/db/local.js')).loginDb.users.toArray())
       const av = new Map(roster.map((u) => [u.id, u.avatar_url]))
       FAKE_RPC.fr_list = FAKE_RPC.fr_list.map((m) => ({ ...m, avatar_url: av.get(m.user_id) ?? null }))
-      await page.getByRole('button', { name: 'Открыть профиль' }).click()
+      await tab('Профиль')
       await page.getByRole('button', { name: /Друзья/ }).click()
       await page.getByRole('button', { name: 'Действия: Борис' }).waitFor()
       await page.evaluate(() => document.querySelectorAll('.content').forEach((e) => { e.scrollTop = 0 }))
@@ -440,7 +440,7 @@ async function main() {
       const p5 = await c5.newPage()
       await p5.goto(base)
       await p5.getByRole('button', { name: 'Забыл PIN?' }).click()
-      await p5.getByRole('button', { name: 'Нет Telegram? Восстановить кодом' }).click()
+      await p5.getByRole('button', { name: 'Использовать резервный код' }).click()
       await p5.getByLabel('Логин').fill('andrey')
       await p5.getByLabel('Код восстановления').fill('7KQ2-M9XD-4HPA-W3NR')
       await p5.waitForTimeout(800)

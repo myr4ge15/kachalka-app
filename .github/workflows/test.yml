@@ -150,6 +150,14 @@ jobs:
           cp docs/screenshots/{home,workout,progress-overview,progress-chart}.png desk-previews/
         shell: bash
 
+      - name: Все экраны приложения для README
+        if: matrix.suite == 'chromium-1' && contains(github.event.head_commit.message, '[shots:readme]')
+        run: |
+          npm run shots:readme
+          mkdir -p desk-previews
+          find docs/screenshots -maxdepth 1 -name '*.png' ! -name 'pwa-*' -exec cp {} desk-previews/ \;
+        shell: bash
+
       - name: Снимки мобильных сценариев
         if: startsWith(matrix.suite, 'chromium') && hashFiles('desk-previews/*.png') != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
