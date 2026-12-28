@@ -123,7 +123,7 @@ export default function RecoverySection({ userId }) {
         <p className="muted" role="status">{err ? '' : 'Проверяю…'}</p>
       ) : status.tgLinked && !relink ? (
         <>
-          <p className="recovery-state status-line status-line--ok" data-testid="tg-state"><CheckIcon size={16} className="status-line-icon" />Привязан{since(status.tgLinkedAt)} — бот пришлет ссылку для нового PIN.</p>
+          <p className="recovery-state status-line status-line--ok" data-testid="tg-state"><CheckIcon size={16} className="status-line-icon" />Привязан{since(status.tgLinkedAt)} — бот пришлет код для смены PIN.</p>
           <button type="button" className={confirmUnlink ? 'link-btn danger' : 'link-btn'} disabled={!!busy} onClick={doUnlink}>
             {busy === 'unlink' ? 'Отвязываю…' : confirmUnlink ? 'Точно отвязать?' : 'Отвязать'}
           </button>
@@ -135,7 +135,7 @@ export default function RecoverySection({ userId }) {
         </>
       ) : relink ? (
         <>
-          <p className="recovery-state status-line status-line--warn" data-testid="tg-state"><Icon name="alert" size={16} className="status-line-icon" />Привязан к старому боту. Ссылки для сброса теперь присылает новый — привяжи заново.</p>
+          <p className="recovery-state status-line status-line--warn" data-testid="tg-state"><Icon name="alert" size={16} className="status-line-icon" />Привязан к старому боту. Коды для сброса теперь присылает новый — привяжи заново.</p>
           <button type="button" className="btn ghost" disabled={!!busy} onClick={prepareLink}>
             {busy === 'link' ? 'Готовлю ссылку…' : 'Перепривязать Telegram'}
           </button>

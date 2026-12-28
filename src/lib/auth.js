@@ -291,13 +291,19 @@ async function callReset(payload) {
   return { res, body }
 }
 
-// Попросить ссылку в Telegram. Ответ один и тот же, есть ли логин и привязан ли
+// Попросить код в Telegram. Ответ один и тот же, есть ли логин и привязан ли
 // Telegram (по нему ничего не выяснить); 429 — LoginError('locked').
 export async function requestPinReset(login) {
-  const { res, body } = await callReset({ action: 'request', login: String(login ?? '').trim() })
+  const { res, body } = await callReset({ action: 'otp_request', login: String(login ?? '').trim() })
   if (res.status === 429) throw new LoginError('locked', 'Слишком много попыток — подожди немного.', body?.retry_after ?? null)
-  if (!res.ok) throw new LoginError('server', 'Не получилось — попробуй позже.')
-  return true
+  if (!res.ok || !body?.id) throw new LoginError('server', 'Не получилось — попробуй позже.')
+  return body.id
+}
+
+export async function resetPinByTelegram(id, code, pin) {
+  const generation = authGeneration
+  const { res, body } = await callReset({ action: 'otp_apply', id, code, pin })
+  return adoptReset(res, body, pin, () => generation !== authGeneration)
 }
 
 // Жива ли ссылка сброса: 'ok' | 'invalid'.

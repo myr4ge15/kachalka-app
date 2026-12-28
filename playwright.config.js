@@ -64,7 +64,7 @@ export default defineConfig({
     // обычный прогон и локальный запуск остаются на одном Chromium.
     // Длинному smoke в WebKit нужен запас на медленный CI, включая перезагрузку.
     ...(process.env.E2E_WEBKIT
-      ? [{ name: 'webkit', timeout: 60_000, testMatch: /smoke\.spec\.js$/, use: { ...devices['iPhone 13'], defaultBrowserType: 'webkit' } }]
+      ? [{ name: 'webkit', timeout: 60_000, testMatch: /(?:smoke|forgot-pin)\.spec\.js$/, use: { ...devices['iPhone 13'], defaultBrowserType: 'webkit' } }]
       : []),
   ],
 

@@ -264,10 +264,10 @@ describe('вход: края', () => {
 })
 
 describe('«Забыл PIN»: края', () => {
-  it('запрос ссылки: пустой логин и сбой сервера', async () => {
-    fetchMock.mockResolvedValueOnce(res(200, { ok: true }))
+  it('запрос кода: пустой логин и сбой сервера', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, { id: 'id1' }))
     await auth.requestPinReset(null)
-    expect(sent()).toEqual({ action: 'request', login: '' })
+    expect(sent()).toEqual({ action: 'otp_request', login: '' })
     fetchMock.mockResolvedValueOnce(res(500, {}))
     await expect(auth.requestPinReset('m')).rejects.toMatchObject({ code: 'server' })
     fetchMock.mockResolvedValueOnce(noJson(429))

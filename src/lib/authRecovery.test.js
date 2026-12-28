@@ -50,15 +50,23 @@ const OK = {
 const sent = (i = 0) => JSON.parse(fetchMock.mock.calls[i][1].body)
 
 describe('«Забыл PIN» — Edge pin-reset', () => {
-  it('ссылка в Telegram: один ответ на любой логин; 429 — locked с ожиданием', async () => {
-    fetchMock.mockResolvedValueOnce(res(200, { ok: true }))
-    expect(await auth.requestPinReset('  masha ')).toBe(true)
+  it('код в Telegram: один ответ на любой логин; 429 — locked с ожиданием', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, { id: 'id1' }))
+    expect(await auth.requestPinReset('  masha ')).toBe('id1')
     expect(fetchMock.mock.calls[0][0]).toMatch(/functions\/v1\/pin-reset$/)
-    expect(sent()).toEqual({ action: 'request', login: 'masha' })
+    expect(sent()).toEqual({ action: 'otp_request', login: 'masha' })
     fetchMock.mockResolvedValueOnce(res(429, { error: 'locked', retry_after: 600 }))
     await expect(auth.requestPinReset('masha')).rejects.toMatchObject({ code: 'locked', retryAfter: 600 })
     fetchMock.mockRejectedValueOnce(new TypeError('offline'))
     await expect(auth.requestPinReset('masha')).rejects.toMatchObject({ code: 'network' })
+  })
+
+  it('смена PIN по коду из Telegram и вход', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, OK))
+    expect(await auth.resetPinByTelegram('id1', '001234', '4826')).toEqual(OK.user)
+    expect(sent()).toEqual({ action: 'otp_apply', id: 'id1', code: '001234', pin: '4826' })
+    expect(setSession).toHaveBeenCalled()
+    expect(meta.get('pin_u7')).toMatchObject({ pin_hash: 'hash-4826' })
   })
 
   it('проверка ссылки', async () => {
