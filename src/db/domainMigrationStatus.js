@@ -62,7 +62,7 @@ export async function touchDomainMigration(userId) {
 
 // Подтверждение перед уходом со старого origin должно дойти ДО навигации.
 // Heartbeat в это время не может затереть результат новой фоновой проверкой.
-export async function prepareDomainMigration(userId, route) {
+export async function prepareDomainMigration(userId, route, onStage) {
   if (preparing.has(userId)) return 'sync'
   preparing.add(userId)
   const d = db
@@ -73,8 +73,10 @@ export async function prepareDomainMigration(userId, route) {
       await reportMigrationCheck(userId, result)
       return result
     }
+    onStage?.('confirm')
     const recorded = route ? await confirmPages(userId, route) : await reportMigrationCheck(userId, 'ready')
     // За время RPC могли появиться черновик/очередь или смениться учетка.
+    onStage?.('inspect')
     const fresh = await inspectDomainMigration(userId, d)
     if (fresh !== 'ready') {
       await reportMigrationCheck(userId, fresh)
@@ -121,9 +123,10 @@ function canCheckPages() {
   return migrationDomain(window.location) === 'new'
 }
 
-export async function pagesRoute(userId) {
+export async function pagesRoute(userId, onStage) {
   try {
     if (!canCheckPages() || !navigator.onLine || !await hasSession(userId)) return null
+    onStage?.('route')
     const { data, error } = await withTimeout(supabase.rpc('domain_route'), 8000)
     if (error || typeof data !== 'boolean') return null
     if (!data && !IS_BETA) {
@@ -131,6 +134,7 @@ export async function pagesRoute(userId) {
       await new Promise(resolve => setTimeout(resolve, 3000))
       if (!navigator.onLine || await reachable(PRIMARY)) return null
     }
+    onStage?.('pages')
     if (!await reachable(PAGES_URL)) return null
     return data ? 'managed' : 'emergency'
   } catch { return null }

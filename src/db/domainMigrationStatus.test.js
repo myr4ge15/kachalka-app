@@ -165,7 +165,9 @@ it('управляемый переход проверяет резерв и п�
   expect(await pagesRoute('u')).toBe('managed')
   expect(request).toHaveBeenCalledWith(PAGES_URL + 'version.json', expect.objectContaining({ cache: 'no-store', credentials: 'omit' }))
   expect(supabase.rpc).toHaveBeenCalledWith('domain_route')
-  expect(await prepareDomainMigration('u', 'managed')).toBe('ready')
+  const progress = vi.fn()
+  expect(await prepareDomainMigration('u', 'managed', progress)).toBe('ready')
+  expect(progress.mock.calls.flat()).toEqual(['confirm', 'inspect'])
   expect(supabase.rpc).toHaveBeenLastCalledWith('confirm_pages_migration', expect.objectContaining({ p_user_id: 'u', p_managed: true }))
   expect(request).toHaveBeenCalledTimes(2)
   inspectDomainMigration.mockResolvedValue('draft')
@@ -220,7 +222,9 @@ it('на бете только явная проверка обращается 
   window.location.hostname = 'kachalka-beta.pages.dev'
   expect(await pagesRoute('u')).toBeNull()
   window.location.search = '?check-pages=1'
-  expect(await pagesRoute('u')).toBe('emergency')
+  const progress = vi.fn()
+  expect(await pagesRoute('u', progress)).toBe('emergency')
+  expect(progress.mock.calls.flat()).toEqual(['route', 'pages'])
   expect(request).toHaveBeenCalledOnce()
   expect(request.mock.calls[0][0]).toBe(PAGES_URL + 'version.json')
 })

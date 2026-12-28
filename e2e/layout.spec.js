@@ -500,6 +500,14 @@ test('кнопки на главных экранах не выходят за �
   await expectTidy(page, 'Лента')
 
   await openTab(page, 'Главная')
+  const weeklyTitle = page.getByRole('heading', { name: 'Прогресс', exact: true })
+  await expect(weeklyTitle).toBeVisible()
+  const titleStyle = (el) => {
+    const style = getComputedStyle(el)
+    return [style.fontFamily, style.fontSize, style.fontWeight, style.color]
+  }
+  expect(await weeklyTitle.evaluate(titleStyle)).toEqual(
+    await page.locator('.nav-current .sec-title').filter({ hasText: /^Ритм$/ }).evaluate(titleStyle))
   await expect(page.getByRole('button', { name: 'Лучший подход', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Тоннаж', exact: true }).click()
   await page.getByRole('button', { name: 'Все упражнения', exact: true }).click()

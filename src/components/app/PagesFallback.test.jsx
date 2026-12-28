@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import DomainMigration from './DomainMigration.jsx'
 import { pagesRoute, prepareDomainMigration } from '../../db/domainMigrationStatus.js'
 
@@ -77,6 +77,64 @@ it.each([['managed', 'Плановый переезд'], ['emergency', 'Авар
   window.location.search = '?check-pages=1'
   pagesRoute.mockResolvedValue(route)
   view.rerender(<DomainMigration userId="u" />)
-  expect(await screen.findByRole('status')).toHaveTextContent(text)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(text))
   expect(replace).not.toHaveBeenCalled()
+})
+
+function openCheck() {
+  build.IS_BETA = true
+  window.location.search = '?check-pages=1'
+  return render(<><section role="dialog" /><DomainMigration userId="u" /></>)
+}
+
+it('показывает этапы сразу, сохраняет результат при касании и открытом диалоге', async () => {
+  let resume
+  pagesRoute.mockImplementationOnce((_, progress) => {
+    progress('pages')
+    return new Promise(resolve => { resume = resolve })
+  })
+  prepareDomainMigration.mockImplementationOnce((_, route, progress) => {
+    progress('confirm')
+    return new Promise(resolve => { resume = resolve })
+  })
+  openCheck()
+  const status = screen.getByRole('status')
+  expect(status).toHaveTextContent('Проверяем вход')
+  const retry = screen.getByRole('button', { name: 'Проверить еще раз' })
+  expect(retry).toBeDisabled()
+  await waitFor(() => expect(status).toHaveTextContent('доступность GitHub Pages'))
+  window.dispatchEvent(new Event('pointerdown'))
+  await act(async () => resume('emergency'))
+  expect(status).toHaveTextContent('ждем подтверждения')
+  await act(async () => resume('ready'))
+  expect(status).toHaveTextContent('Аварийный переход проверен')
+  expect(retry).toBeEnabled()
+  expect(replace).not.toHaveBeenCalled()
+})
+it('после ошибки можно повторить проверку, причина видна для каждого этапа', async () => {
+  pagesRoute.mockImplementationOnce((_, progress) => { progress('route'); return null })
+  prepareDomainMigration.mockResolvedValueOnce('draft').mockRejectedValueOnce(new Error())
+  openCheck()
+  const retry = screen.getByRole('button')
+  for (const text of ['получить режим переезда', 'текущую тренировку', 'проверить данные на устройстве']) {
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(text))
+    fireEvent.click(retry)
+  }
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Аварийный переход проверен'))
+  expect(replace).not.toHaveBeenCalled()
+})
+it('офлайн сообщает о необходимости сети', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  openCheck()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Нужен интернет'))
+  expect(pagesRoute).not.toHaveBeenCalled()
+})
+it('после ухода со страницы не начинает синхронизацию', async () => {
+  let resolve
+  pagesRoute.mockReturnValue(new Promise(done => { resolve = done }))
+  const view = openCheck()
+  await waitFor(() => expect(pagesRoute).toHaveBeenCalledOnce())
+  view.unmount()
+  await act(async () => resolve('emergency'))
+  expect(prepareDomainMigration).not.toHaveBeenCalled()
 })

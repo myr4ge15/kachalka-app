@@ -547,7 +547,7 @@ function WeeklyProgress({ weekly, onBrowse }) {
   return (
     <section className="weekly-progress">
       <div className="weekly-heading">
-        <h3>Прогресс</h3>
+        <h3 className="sec-title">Прогресс</h3>
         {rows.length > 0 && <span><ProgressPeriod dates={[weekly.from, weekly.to]} /></span>}
       </div>
       <div className="card">

@@ -12,6 +12,9 @@
   font-size: var(--fs-small);
 }
 .domain-migration .btn { min-height: 44px; }
+.pages-check .sec-title { margin: 0; }
+.pages-check [role="status"] { flex-basis: 100%; overflow-wrap: anywhere; }
+.pages-check small { color: var(--muted); font-size: var(--fs-small); }
 
 /* ============================================================================
    Onest — самохостинг (редизайн Aurora Glass, слайс 0). CSP разрешает font-src
@@ -5398,7 +5401,8 @@ img.has-img, .avatar-lightbox-img { -webkit-touch-callout: none; -webkit-user-dr
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .weekly-heading { margin: 0 0 10px; font-size: var(--fs-small); color: var(--muted); }
-.weekly-heading h3 { margin: 0; font: 900 24px/1.1 var(--font-display); color: var(--text); }
+.weekly-heading .sec-title { margin-bottom: 0; }
+.weekly-heading h3:not(.sec-title) { margin: 0; font: 900 24px/1.1 var(--font-display); color: var(--text); }
 .weekly-heading .prog-grouping {
   width: auto; max-width: 60%; color: var(--acc-2); min-height: 44px;
   font-size: 16px; font-weight: 600; border: 0; background-color: var(--surface);
