@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { supabase, hasSession } from './supabase.js'
 import { checkDomainMigration, inspectDomainMigration } from './domainMigration.js'
-import { reportMigrationCheck, touchDomainMigration, fetchDomainMigrationStatus, prepareDomainMigration } from './domainMigrationStatus.js'
+import { pagesRoute, PAGES_URL, reportMigrationCheck, touchDomainMigration, fetchDomainMigrationStatus, prepareDomainMigration } from './domainMigrationStatus.js'
 
 vi.mock('./supabase.js', () => ({ supabase: { rpc: vi.fn() }, hasSession: vi.fn() }))
 vi.mock('./domainMigration.js', () => ({ checkDomainMigration: vi.fn(), inspectDomainMigration: vi.fn() }))
@@ -148,4 +148,67 @@ it.each([['iPhone', 0, 'iPhone'], ['iPad', 0, 'iPad'], ['Macintosh', 5, 'iPad'],
   Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: touches })
   await reportMigrationCheck('u', 'bad-state')
   expect(supabase.rpc.mock.lastCall[1]).toMatchObject({ p_device_label: label, p_save_state: 'unknown' })
+})
+
+function primary(managed = false) {
+  Object.assign(window.location, { hostname: 'kachalka-app.ru', pathname: '/app/' })
+  supabase.rpc.mockResolvedValue({ data: managed, error: null })
+  const request = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ version: '1.10.0', epoch: 3 }) })
+  vi.stubGlobal('fetch', request)
+  return request
+}
+
+it('управляемый переход проверяет резерв и подтверждает решение для этой учетки', async () => {
+  const request = primary(true)
+  expect(await pagesRoute('u')).toBe('managed')
+  expect(request).toHaveBeenCalledWith(PAGES_URL + 'version.json', expect.objectContaining({ cache: 'no-store', credentials: 'omit' }))
+  expect(supabase.rpc).toHaveBeenCalledWith('domain_route')
+  expect(await prepareDomainMigration('u', 'managed')).toBe('ready')
+  expect(supabase.rpc).toHaveBeenLastCalledWith('confirm_pages_migration', expect.objectContaining({ p_user_id: 'u', p_managed: true }))
+  expect(request).toHaveBeenCalledTimes(2)
+  inspectDomainMigration.mockResolvedValue('draft')
+  expect(await prepareDomainMigration('u', 'managed')).toBe('draft')
+})
+it('не уходит при отмене флага или устаревшей копии', async () => {
+  const request = primary(true)
+  request.mockResolvedValueOnce({ ok: true, json: async () => ({ epoch: 3, version: '1.9.0' }) })
+  expect(await pagesRoute('u')).toBeNull()
+  request.mockResolvedValueOnce({ ok: false })
+  expect(await prepareDomainMigration('u', 'managed')).toBe('report')
+  supabase.rpc.mockResolvedValue({ data: false })
+  expect(await prepareDomainMigration('u', 'managed')).toBe('report')
+})
+it('нет перехода с Pages, без сессии, офлайн, при ошибках RPC и недоступности резерва', async () => {
+  expect(await pagesRoute('u')).toBeNull()
+  const request = primary(true)
+  hasSession.mockResolvedValueOnce(false)
+  expect(await pagesRoute('u')).toBeNull()
+  supabase.rpc.mockResolvedValueOnce({ error: {} }).mockRejectedValueOnce(new Error())
+  expect(await pagesRoute('u')).toBeNull()
+  expect(await pagesRoute('u')).toBeNull()
+  request.mockRejectedValueOnce(new Error())
+  expect(await pagesRoute('u')).toBeNull()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  expect(await pagesRoute('u')).toBeNull()
+  expect(request).toHaveBeenCalledOnce()
+})
+it('при сбое повторяет запрос и отменяет переход, если основной адрес ожил', async () => {
+  vi.useFakeTimers()
+  try {
+    const request = primary()
+    expect(await pagesRoute('u')).toBeNull()
+    request.mockRejectedValueOnce(new Error())
+    const transient = pagesRoute('u')
+    await vi.advanceTimersByTimeAsync(3001)
+    expect(await transient).toBeNull()
+    request.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: false })
+    const outage = pagesRoute('u')
+    await vi.advanceTimersByTimeAsync(3001)
+    expect(await outage).toBe('emergency')
+    expect(await prepareDomainMigration('u', 'emergency')).toBe('report')
+    request.mockResolvedValueOnce({ ok: false })
+    supabase.rpc.mockResolvedValue({ data: true })
+    expect(await prepareDomainMigration('u', 'emergency')).toBe('ready')
+    expect(supabase.rpc.mock.lastCall[1].p_managed).toBe(false)
+  } finally { vi.useRealTimers() }
 })

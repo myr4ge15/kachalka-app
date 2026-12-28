@@ -1,3 +1,4 @@
+import { cmpVersion, VERSION_EPOCH } from '../lib/whatsNew.js'
 // Сигнал устройства, как presence: без офлайн-очереди, данных тренировок не меняет.
 import { supabase, hasSession } from './supabase.js'
 import { checkDomainMigration, inspectDomainMigration } from './domainMigration.js'
@@ -61,7 +62,7 @@ export async function touchDomainMigration(userId) {
 
 // Подтверждение перед уходом со старого origin должно дойти ДО навигации.
 // Heartbeat в это время не может затереть результат новой фоновой проверкой.
-export async function prepareDomainMigration(userId) {
+export async function prepareDomainMigration(userId, route) {
   if (preparing.has(userId)) return 'sync'
   preparing.add(userId)
   const d = db
@@ -72,7 +73,7 @@ export async function prepareDomainMigration(userId) {
       await reportMigrationCheck(userId, result)
       return result
     }
-    const recorded = await reportMigrationCheck(userId, 'ready')
+    const recorded = route ? await confirmPages(userId, route) : await reportMigrationCheck(userId, 'ready')
     // За время RPC могли появиться черновик/очередь или смениться учетка.
     const fresh = await inspectDomainMigration(userId, d)
     if (fresh !== 'ready') {
@@ -94,4 +95,47 @@ export async function fetchDomainMigrationStatus(userId) {
   }
   if (!Array.isArray(data)) throw new Error('Не удалось прочитать статусы переезда.')
   return data
+}
+
+export const PAGES_URL = 'https://myr4ge15.github.io/kachalka-app/'
+const PRIMARY = 'https://kachalka-app.ru/app/'
+
+async function reachable(base) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 5000)
+  try {
+    const response = await fetch(base + 'version.json', {
+      signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    })
+    if (!response.ok) return false
+    const { epoch, version } = await response.json()
+    return Number.isInteger(epoch) && /^\d+\.\d+\.\d+$/.test(version) &&
+      (base === PRIMARY || epoch > VERSION_EPOCH || (epoch === VERSION_EPOCH && cmpVersion(version, APP_VERSION) >= 0))
+  } catch { return false } finally { clearTimeout(timer) }
+}
+
+export async function pagesRoute(userId) {
+  try {
+    if (migrationDomain(window.location, IS_BETA) !== 'new' || !navigator.onLine || !await hasSession(userId)) return null
+    const { data, error } = await withTimeout(supabase.rpc('domain_route'), 8000)
+    if (error || typeof data !== 'boolean') return null
+    if (!data) {
+      if (await reachable(PRIMARY)) return null
+      await new Promise(resolve => setTimeout(resolve, 3000))
+      if (!navigator.onLine || await reachable(PRIMARY)) return null
+    }
+    if (!await reachable(PAGES_URL)) return null
+    return data ? 'managed' : 'emergency'
+  } catch { return null }
+}
+
+async function confirmPages(userId, route) {
+  if (migrationDomain(window.location, IS_BETA) !== 'new' || !await hasSession(userId)) return false
+  if (route === 'emergency' && await reachable(PRIMARY)) return false
+  if (!await reachable(PAGES_URL)) return false
+  const { data, error } = await withTimeout(supabase.rpc('confirm_pages_migration', {
+    p_user_id: userId, p_device_id: deviceId(), p_version: APP_VERSION,
+    p_device_label: deviceLabel(), p_managed: route === 'managed',
+  }), 8000)
+  return !error && data === true
 }

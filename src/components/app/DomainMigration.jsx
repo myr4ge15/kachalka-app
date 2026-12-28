@@ -1,3 +1,6 @@
+import PagesFallback from './PagesFallback.jsx'
+import { IS_BETA } from '../../lib/appVersion.js'
+import { migrationDomain } from '../../lib/domainMigrationStatus.js'
 import { useRef, useState } from 'react'
 import { prepareDomainMigration } from '../../db/domainMigrationStatus.js'
 import SheetDialog from '../ui/SheetDialog.jsx'
@@ -17,6 +20,8 @@ export default function DomainMigration({ userId, phase = import.meta.env.VITE_D
   const [open, setOpen] = useState(phase === 'retire')
   const [status, setStatus] = useState('idle')
   const checking = useRef(false)
+  if (migrationDomain(window.location, IS_BETA) === 'new') return <PagesFallback userId={userId} messages={messages} />
+  if (IS_BETA || new URLSearchParams(window.location.search).has('fallback')) return null
   const old = window.location.hostname === 'myr4ge15.github.io' && window.location.pathname.startsWith('/kachalka-app/')
   if (!old || !['announce', 'retire'].includes(phase)) return null
 
