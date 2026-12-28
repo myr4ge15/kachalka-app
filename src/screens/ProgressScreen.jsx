@@ -383,7 +383,7 @@ export default function ProgressScreen({
               <div className="card chart-card">
                 {weighted && <div className="weekly-heading">
                   <h3>{metricLabel}, кг</h3>
-                  <select aria-label="Группировка" value={weekly ? 'week' : 'day'} onChange={e => setByWeek(e.target.value === 'week')}>
+                  <select className="prog-grouping" aria-label="Группировка" value={weekly ? 'week' : 'day'} onChange={e => setByWeek(e.target.value === 'week')}>
                     <option value="day">По дням</option>
                     <option value="week">По неделям</option>
                   </select>
@@ -462,7 +462,7 @@ export default function ProgressScreen({
                     />
                     <Line
                       type="monotone" dataKey="value" stroke={lineStroke} strokeWidth={2}
-                      isAnimationActive={!reducedMotion()} /* уважаем «уменьшить движение» (UI-ревью 23.10) */
+                      isAnimationActive={!tonnage && !reducedMotion()} /* уважаем «уменьшить движение» (UI-ревью 23.10) */
                       dot={(props) => {
                         const { cx, cy, payload, index } = props
                         return (

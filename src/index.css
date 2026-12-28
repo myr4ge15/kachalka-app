@@ -267,7 +267,7 @@ input[type="checkbox"]:not(.sr-only):not(.scanner-item-input):focus-visible { ou
   input[type="checkbox"]:not(.sr-only):not(.scanner-item-input)::before { transition: none; }
 }
 /* Стрелка списка — уголок из двух градиентов цветом --muted (без картинки с зашитым цветом). */
-select.prog-select, select.admin-input {
+select.prog-select, select.admin-input, select.prog-grouping {
   -webkit-appearance: none; appearance: none; padding-right: 40px; text-overflow: ellipsis;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 21px) 52%, calc(100% - 16px) 52%;
@@ -5355,7 +5355,11 @@ img.has-img, .avatar-lightbox-img { -webkit-touch-callout: none; -webkit-user-dr
 }
 .weekly-heading { margin: 0 0 10px; font-size: var(--fs-small); color: var(--muted); }
 .weekly-heading h3 { margin: 0; font: 900 24px/1.1 var(--font-display); color: var(--text); }
-.weekly-heading select { width: auto; max-width: 58%; color: var(--acc-2); min-height: 44px; }
+.weekly-heading .prog-grouping {
+  width: auto; max-width: 60%; color: var(--acc-2); min-height: 44px;
+  font-size: 16px; font-weight: 600; border: 0; background-color: var(--surface);
+  border-radius: var(--r-md); padding-left: 8px;
+}
 .weekly-progress { margin: 16px 0 12px; }
 .weekly-progress .card { padding: 12px 14px 0; }
 .weekly-caption, .weekly-row small { display: block; font-size: var(--fs-small); color: var(--muted); }

@@ -121,7 +121,7 @@ const dayLabel = (ymd) => localDate(ymd).toLocaleDateString('ru-RU', { day: 'num
 // тренировки (минуя список хаба), общий с «+» в нижнем меню.
 // Что появится на Главной после первой тренировки (пустое состояние, v6.15.0).
 const HOME_EMPTY_ITEMS = [
-  { e: '🔥', t: 'Серия недель и тоннаж за месяц' },
+  { e: '🔥', t: 'Серия недель и прогресс по упражнениям' },
   { e: '🔋', t: 'Какие мышцы восстановились, а какие пора нагрузить' },
   { e: '🏆', t: 'Рекорды и выводы по твоим тренировкам' },
 ]
@@ -257,7 +257,6 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
         <div className="home-block" aria-label={`Серия: ${summary.streak} ${plural(summary.streak, 'неделя', 'недели', 'недель')} подряд`}>
           <div className="home-block-k">Серия</div>
           <div className="home-block-n">{summary.streak}<span className="u"> нед.</span></div>
-
         </div>
         <div className="home-block">
           <div className="home-block-k">За 30 дней</div>
