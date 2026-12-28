@@ -349,7 +349,9 @@ async function main() {
     }
 
     if (want('progress-overview') || want('progress-chart')) {
-      await tab('Прогресс')
+      await tab('Главная')
+      await page.locator('.weekly-all').click()
+      await page.locator('.prog-select').waitFor()
       await shot('progress-overview')
       await page.evaluate(() => document.querySelector('.recharts-wrapper')?.scrollIntoView({ block: 'start' }))
       await page.mouse.wheel(0, -60)

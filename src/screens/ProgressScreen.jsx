@@ -1,3 +1,4 @@
+import BackButton from '../components/ui/BackButton.jsx'
 import { niceScale } from '../lib/chartScale.js'
 import Chevron from '../components/ui/Chevron.jsx'
 import { useEffect, useMemo, useState } from 'react'
@@ -14,7 +15,7 @@ import SheetDialog from '../components/ui/SheetDialog.jsx'
 import MenuRow from '../components/ui/MenuRow.jsx'
 import { fmtCardDate, workoutStartTime } from '../lib/dates.js'
 import SetsCells from '../components/workout/SetsCells.jsx'
-import { collectExercises, buildSeries, seriesValueSpread } from '../lib/progressSeries.js'
+import { collectExercises, buildSeries, groupProgress, seriesValueSpread } from '../lib/progressSeries.js'
 import { buildGoalGuide, selectProgressGoal } from '../lib/progressGoal.js'
 import { localYmd, toDate } from '../lib/calendar.js'
 import CardsSkeleton from '../components/ui/CardsSkeleton.jsx'
@@ -79,6 +80,7 @@ export default function ProgressScreen({
   onOpenGoals,
   onOpenWorkout,
   initialView,
+  onBack,
 }) {
   const workouts = useLiveQuery(() => getWorkouts(user.id), [user.id])
   const goals = useLiveQuery(() => readGoals(user.id), [user.id])
@@ -93,15 +95,15 @@ export default function ProgressScreen({
   // вместо дефолта (жим). Сброс делает initialExerciseId=null; гард != null
   // не дает повторно дернуть setSelId — текущий выбор сохраняется.
   useEffect(() => {
-    if (initialExerciseId != null) {
-      setSelId(initialExerciseId)
+    if (initialExerciseId != null || initialView) {
+      setSelId(initialExerciseId ?? initialView.exerciseId)
       onConsumed?.()
     }
     // onConsumed намеренно вне deps: это инлайн-колбэк родителя (новый на каждый
     // рендер) — добавление в deps гоняло бы эффект вхолостую каждый рендер. Эффект
     // — один раз на смену initialExerciseId (см. коммент выше).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialExerciseId])
+  }, [initialExerciseId, initialView])
 
   const selected = useMemo(() => {
     if (list.length === 0) return null
@@ -135,17 +137,23 @@ export default function ProgressScreen({
     [workouts, selected, weighted, isDistance]
   )
   const range = useMemo(() => periodRange(period, from, to), [period, from, to])
-  const data = useMemo(() => fullData.filter((p) => inRange(p.day, range)), [fullData, range])
+  const [showLoad, setShowLoad] = useState(initialView?.tonnage ?? false)
+  const [byWeek, setByWeek] = useState(initialView?.weekly ?? false)
+  const tonnage = weighted && showLoad
+  const weekly = weighted && byWeek
+  const data = useMemo(() => groupProgress(
+    fullData.filter(p => inRange(p.day, range)), tonnage, weekly
+  ), [fullData, range, tonnage, weekly])
   const choiceIds = diaryDay && data.find(row => row.day === diaryDay)?.workoutIds
   function openWorkout(id) {
     setDiaryDay(null)
-    onOpenWorkout?.(id, { exerciseId: selected.id, period, from, to })
+    onOpenWorkout?.(id, { exerciseId: selected.id, period, from, to, tonnage, weekly })
   }
   const rows = useMemo(() => [...data].reverse(), [data])
 
   const unit = weighted ? 'кг' : isDistance ? 'км' : metric === 'time' ? 'мин:сек' : 'повт.'
   // С большой буквы — как «Дата» и «Подходы» в шапке таблицы и «Вес: 80 кг» в подсказке графика (v6.3.5).
-  const metricLabel = weighted ? 'Вес' : isDistance ? 'Дистанция' : metric === 'time' ? 'Время' : 'Повт.'
+  const metricLabel = tonnage ? 'Тоннаж' : weighted ? 'Вес' : isDistance ? 'Дистанция' : metric === 'time' ? 'Время' : 'Повт.'
   // Для упражнений без веса — лучший подход за выбранный период.
   const best = data.reduce((m, p) => Math.max(m, p.value), 0)
 
@@ -168,8 +176,8 @@ export default function ProgressScreen({
     [goals, selected]
   )
   const goalGuide = useMemo(
-    () => buildGoalGuide(goal, fullBest),
-    [goal, fullBest]
+    () => tonnage ? null : buildGoalGuide(goal, fullBest),
+    [goal, fullBest, tonnage]
   )
   // Круглые деления (аудит 16.10): lib/chartScale.js, а не «мин − 5 … макс + 5».
   const chartScale = useMemo(() => {
@@ -219,19 +227,22 @@ export default function ProgressScreen({
 
   return (
     <div className="screen prog-screen">
-      <h2 className="screen-title tab-title">Прогресс</h2>
+      <div className="admin-head">
+        {onBack && <BackButton onClick={onBack} />}
+        <h2 className="admin-title">Прогресс</h2>
+      </div>
       {choiceIds && <SheetDialog title={fmtCardDate(diaryDay + 'T12:00:00')} onDismiss={() => setDiaryDay(null)} swipeDown>
         <div className="sheet-scroll">
           {workouts.filter(w => choiceIds.includes(w.id)).map((w, i) => <MenuRow key={w.id}
-            title={'Тренировка ' + (workoutStartTime(w.performed_at) || (i + 1))}
+            title={(weekly ? fmtCardDate(w.performed_at) + ' · ' : '') + 'Тренировка ' + (workoutStartTime(w.performed_at) || (i + 1))}
             sub={w.entries?.map(e => e.exercise?.name).filter(Boolean).join(', ')}
             onClick={() => openWorkout(w.id)} />)}
         </div>
       </SheetDialog>}
-      <p className="muted sub">
+      {!tonnage && <p className="muted sub">
         {weighted
           ? <>
-              По дням — максимальный поднятый вес.<br />
+              {weekly ? 'По неделям' : 'По дням'} — максимальный поднятый вес.<br />
               {/* v6.3.3: формула Эпли — по нажатию прямо здесь, а не сноской внизу. */}
               <button
                 type="button" className="orm-info-link"
@@ -245,8 +256,8 @@ export default function ProgressScreen({
             : metric === 'time'
             ? 'Упражнение на время — динамика по лучшему подходу (мин:сек)'
             : 'Упражнение без веса — динамика по лучшему подходу (повт.)'}
-      </p>
-      {weighted && ormInfo && (
+      </p>}
+      {!tonnage && weighted && ormInfo && (
         <p ref={ormRef} className="formula-note">
           1ПМ считается по формуле Эпли:{' '}
           <code>вес × (1 + повторения ÷ 30)</code>. Это расчетная оценка
@@ -309,6 +320,14 @@ export default function ProgressScreen({
               </label>
             </div>
           )}
+          {weighted && <>
+            <div className="seg prog-periods" role="group" aria-label="Показатель">
+              <button className={'seg-item' + (!tonnage ? ' on' : '')} aria-pressed={!tonnage} onClick={() => setShowLoad(false)}>Лучший подход</button>
+              <button className={'seg-item' + (tonnage ? ' on' : '')} aria-pressed={tonnage} onClick={() => setShowLoad(true)}>Тоннаж</button>
+            </div>
+            {tonnage && fullData.some(p => p.sets.some(s => s.load_input?.unit === 'block')) &&
+              <p className="muted">Подходы с номером блока не входят в тоннаж.</p>}
+          </>}
           </div>
 
           <div className="prog-main">
@@ -320,7 +339,7 @@ export default function ProgressScreen({
             </p>
           ) : (
             <>
-              {weighted ? (
+              {tonnage ? <LoadSummary rows={rows} weekly={weekly} /> : weighted ? (
                 <div className="card stat-duo">
                   {formBest > 0 && formBest === allBest ? (
                     // v6.5.1: рекорд поставлен в окне формы — две плитки с одним числом
@@ -362,6 +381,13 @@ export default function ProgressScreen({
               )}
 
               <div className="card chart-card">
+                {weighted && <div className="weekly-heading">
+                  <h3>{metricLabel}, кг</h3>
+                  <select aria-label="Группировка" value={weekly ? 'week' : 'day'} onChange={e => setByWeek(e.target.value === 'week')}>
+                    <option value="day">По дням</option>
+                    <option value="week">По неделям</option>
+                  </select>
+                </div>}
                 {goalGuide && (
                   <button
                     className="prog-goal-guide"
@@ -385,7 +411,7 @@ export default function ProgressScreen({
                     <Chevron size={22} className="prog-goal-go" />
                   </button>
                 )}
-                <ResponsiveContainer width="100%" height={260}>
+                <ResponsiveContainer width="100%" height={tonnage ? 180 : 260}>
                   <LineChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                     <defs>
                       <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
@@ -412,7 +438,14 @@ export default function ProgressScreen({
                         ifOverflow="extendDomain"
                       />
                     )}
-                    {goalGuide && (
+                    {weighted && <div className="weekly-heading">
+                  <h3>{metricLabel}, кг</h3>
+                  <select aria-label="Группировка" value={weekly ? 'week' : 'day'} onChange={e => setByWeek(e.target.value === 'week')}>
+                    <option value="day">По дням</option>
+                    <option value="week">По неделям</option>
+                  </select>
+                </div>}
+                {goalGuide && (
                       <ReferenceLine
                         y={goalGuide.target}
                         stroke={c.goal}
@@ -466,23 +499,23 @@ export default function ProgressScreen({
                 <p className="muted legend">
                   <span className="lg lg-up"><i aria-hidden="true" />рост</span>
                   <span className="lg lg-down"><i aria-hidden="true" />спад</span>
-                  <span className="lg lg-pr"><i aria-hidden="true" />рекорд</span>
+                  {!tonnage && <span className="lg lg-pr"><i aria-hidden="true" />рекорд</span>}
                 </p>
               </div>
 
               <div className="card prog-card">
-                <h3 className="prog-table-title">По дням</h3>
+                <h3 className="prog-table-title">{weekly ? 'По неделям · с понедельника' : 'По дням'}</h3>
                 <div className="prog-table">
                   <div className="prog-row prog-row-head">
-                    <span>Дата</span>
-                    <span>Подходы ({weighted ? 'кг×повт.' : unit})</span>
+                    <span>{weekly ? 'Начало' : 'Дата'}</span>
+                    <span>{weekly ? 'Подходы' : 'Подходы (' + (weighted ? 'кг×повт.' : unit) + ')'}</span>
                     <span className="prog-val">{metricLabel}</span>
                   </div>
                   {rows.map((r) => (
                     <div key={r.day} className={`prog-row${r.isPr ? ' pr' : ''}`}>
-                      <button className="link-btn" aria-label={'Открыть тренировки за ' + fmtCardDate(r.day + 'T12:00:00')} onClick={() => r.workoutIds.length === 1 ? openWorkout(r.workoutIds[0]) : setDiaryDay(r.day)}>{fmtDate(r.day)}</button>
+                      <button className="link-btn" aria-label={(weekly ? 'Открыть тренировки недели с ' : 'Открыть тренировки за ') + fmtCardDate(r.day + 'T12:00:00')} onClick={() => r.workoutIds.length === 1 ? openWorkout(r.workoutIds[0]) : setDiaryDay(r.day)}>{fmtDate(r.day)}</button>
                       <span className="prog-sets">
-                        <SetsCells metric={metric} sets={r.sets} empty="" />
+                        {weekly ? r.sets.length : <SetsCells metric={metric} sets={r.sets} empty="" />}
                       </span>
                       <span className="prog-val">
                         {metric === 'time' ? fmtTime(r.value) : fmtNum(r.value)}{r.isPr ? ' 🏆' : ''}
@@ -501,4 +534,26 @@ export default function ProgressScreen({
       )}
     </div>
   )
+}
+
+function LoadSummary({ rows, weekly }) {
+  const [latest, previous] = rows
+  const change = previous && latest.value - previous.value
+  const sign = change > 0 ? '+' : ''
+  return <div className="card stat-duo load-summary">
+    <div className="stat-duo-row">
+      <div className="stat-cell">
+        <span className="stat-cell-label">{weekly ? 'За неделю' : 'За день'}</span>
+        <span className="stat-num">{fmtNum(latest.value)} кг</span>
+        <span className="muted stat-sub">{weekly && 'с '}{fmtDate(latest.day)}</span>
+      </div>
+      <div className="stat-cell stat-cell-right">
+        <span className="stat-cell-label">Изменение</span>
+        <span className="stat-num">{previous ? sign + fmtNum(Math.round(change * 100) / 100) + ' кг' : '—'}</span>
+        <span className="muted stat-sub">{previous?.value
+          ? sign + fmtNum(Math.round(change / previous.value * 1000) / 10) + '% к ' + fmtDate(previous.day)
+          : 'Нет сравнения'}</span>
+      </div>
+    </div>
+  </div>
 }

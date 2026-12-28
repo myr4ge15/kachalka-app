@@ -400,6 +400,7 @@ export default function App() {
                   onNavigate={goTab}
                   onNewWorkout={startNewWorkout}
                   onOpenProgress={openProgressFor}
+                  onBrowseProgress={returnToProgress}
                   onOpenCalendar={openCalendarAt}
                   onOpenBadge={openBadge}
                   onMonthlyWorkouts={(month) => openCalendarAt({ month })}
@@ -443,6 +444,7 @@ export default function App() {
                   user={user}
                   initialExerciseId={progressExId}
                   initialView={progressView}
+                  onBack={backToParent}
                   onOpenWorkout={openWorkoutFromProgress}
                   onConsumed={() => { setProgressExId(null); setProgressView(null) }}
                   onOpenGoals={() => goTab('profile')}
@@ -555,8 +557,8 @@ export default function App() {
           Новая тренировка
         </button>
         <button
-          className={tab === 'home' ? 'tab active' : 'tab'}
-          aria-current={tab === 'home' ? 'page' : undefined}
+          className={['home', 'progress'].includes(tab) ? 'tab active' : 'tab'}
+          aria-current={['home', 'progress'].includes(tab) ? 'page' : undefined}
           onClick={() => goTab('home')}
         >
           <TabIcon name="home" />
@@ -584,12 +586,12 @@ export default function App() {
           <span>Лента</span>
         </button>
         <button
-          className={tab === 'progress' ? 'tab active' : 'tab'}
-          aria-current={tab === 'progress' ? 'page' : undefined}
-          onClick={() => goTab('progress')}
+          className={'tab tab-profile' + (tab === 'profile' ? ' active' : '')}
+          aria-current={tab === 'profile' ? 'page' : undefined}
+          onClick={() => goTab('profile')}
         >
-          <TabIcon name="progress" />
-          <span>Прогресс</span>
+          <TabIcon name="profile" />
+          <span>Профиль</span>
         </button>
 
         {/* Профиль в сайдбаре: виден только на десктопе (≥900px), уезжает вниз

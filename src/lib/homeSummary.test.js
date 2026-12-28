@@ -220,3 +220,20 @@ describe('latestPr после смены типа упражнения', () => {
     })
   })
 })
+
+it('оставляет пропуски в четырех полных неделях и пропускает разминку, блоки и повторы', () => {
+  const workouts = [1, 8, 21, 28].map(day => ({
+    performed_at: new Date(2026, 11, day, 12).toISOString(),
+    entries: [
+      { exercise: { id: 'a', name: 'Жим', metric: 'weight' }, sets: [{ weight: 10, reps: day }] },
+      { exercise: { id: 'a', metric: 'weight' }, sets: [{ weight: 20, reps: 1 }] },
+      { exercise: { id: 'b', metric: 'reps' }, sets: [{ weight: 5, reps: 2 }] },
+      { exercise: { id: 'c', metric: 'weight' }, sets: [{ weight: 0, reps: 5, load_input: { unit: 'block', value: 5 } }] },
+      { exercise: { id: 'd', metric: 'weight' }, phase: 'warmup', sets: [{ weight: 10, reps: 2 }] },
+    ],
+  }))
+  expect(buildHomeSummary({ workouts, now: new Date(2026, 11, 28) }).weekly).toMatchObject({
+    from: '2026-11-30', to: '2026-12-27',
+    rows: [{ id: 'a', loads: [30, 100, null, 230], best: [20, 20, null, 20] }],
+  })
+})

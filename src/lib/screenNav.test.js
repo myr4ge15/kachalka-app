@@ -34,7 +34,8 @@ describe('transitionKind', () => {
     for (const t of ['notif', 'member', 'freshness', 'achievements', 'admin', 'myex', 'whatsnew', 'appearance', 'pushset']) {
       expect(isNested(t)).toBe(true)
     }
-    for (const t of ['home', 'history', 'feed', 'progress', 'profile']) expect(isNested(t)).toBe(false)
+    for (const t of ['home', 'history', 'feed', 'profile']) expect(isNested(t)).toBe(false)
+    expect(initialScreenStack('progress')).toEqual(['home', 'progress'])
   })
 })
 

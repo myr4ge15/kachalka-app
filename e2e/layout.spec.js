@@ -413,7 +413,7 @@ test('кнопки на главных экранах не выходят за �
     const { openUserDb } = await import('/kachalka-app/src/db/local.js')
     const { saveWorkout } = await import('/kachalka-app/src/db/repo.js')
     await openUserDb(userId)
-    for (const [age, weight] of [[35, 50], [5, 65]]) {
+    for (const [age, weight] of [[35, 50], [22, 55], [15, 60], [8, 62], [5, 65]]) {
       const day = new Date()
       day.setDate(day.getDate() - age)
       await saveWorkout({ user_id: userId, performed_at: day.toISOString(), entries: [
@@ -429,6 +429,8 @@ test('кнопки на главных экранах не выходят за �
   await expect(tabbar(page)).toBeVisible()
 
   await expectTidy(page, 'Главная')
+  await expect(page.locator('.weekly-row').first()).toBeVisible()
+  await page.screenshot({ path: 'desk-previews/fb_9c8ebeda.png' })
   await page.getByText('Подробнее', { exact: true }).first().click()
   await page.getByRole('button', { name: 'середина груди', exact: true }).click()
   await page.getByRole('button', { name: 'Показать упражнения' }).click()
@@ -467,8 +469,18 @@ test('кнопки на главных экранах не выходят за �
   await openTab(page, 'Лента')
   await expectTidy(page, 'Лента')
 
-  await openTab(page, 'Прогресс')
+  await openTab(page, 'Главная')
+  await page.getByRole('button', { name: 'Все упражнения', exact: true }).click()
+  await expect(page.locator('.prog-select')).toBeVisible()
+  await expect(page.getByLabel('Группировка')).toHaveValue('week')
+  await expect(page.getByRole('button', { name: 'Тоннаж', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.screenshot({ path: 'desk-previews/fb_9c8ebeda-progress.png' })
+  await page.getByLabel('Группировка').selectOption('day')
+  await page.getByRole('button', { name: 'Лучший подход', exact: true }).click()
   await expectTidy(page, 'Прогресс')
+  await openTab(page, 'Профиль')
+  await expectTidy(page, 'Профиль из меню')
+  await openTab(page, 'Главная')
 
   await page.getByRole('button', { name: 'Открыть профиль' }).first().click()
   await expectTidy(page, 'Профиль')

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { collectExercises, buildSeries, seriesValueSpread } from './progressSeries.js'
+import { collectExercises, buildSeries, groupProgress, seriesValueSpread } from './progressSeries.js'
 
 const wk = (day, entries) => ({ performed_at: day, entries })
 const ex = (id, name, extra = {}) => ({ id, name, ...extra })
@@ -190,4 +190,17 @@ describe('свежий снимок упражнения после правки
     expect(rec.metric).toBeUndefined()
     expect(rec.hasWeight).toBe(false)
   })
+})
+
+it('группирует с понедельника, разделяет тоннаж и рекорды, исключает номера блоков', () => {
+  const days = ['2026-12-20', '2026-12-21', '2026-12-27', '2026-12-28'].map((day, i) => ({
+    day, value: 20, sets: [{ weight: 20, reps: i + 1 }], workoutIds: [i], orm: 22, isPr: i === 0,
+  }))
+  days[3].sets = [{ weight: 0, reps: 10, load_input: { unit: 'block', value: 7 } }]
+  expect(groupProgress(days, true, true)).toMatchObject([
+    { day: '2026-12-14', value: 20 }, { day: '2026-12-21', value: 100, workoutIds: [1, 2] },
+  ])
+  expect(groupProgress(days, true, false).map(d => d.value)).toEqual([20, 40, 60])
+  expect(groupProgress(days, false, true)[1]).toMatchObject({ value: 20, dir: 'flat', orm: 22 })
+  expect(groupProgress(days, false, false)).toBe(days)
 })

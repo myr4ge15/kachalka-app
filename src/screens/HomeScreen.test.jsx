@@ -319,3 +319,20 @@ describe('HomeScreen', () => {
     expect(again.container.querySelector('.fr-strip')).not.toBeNull()
   })
 })
+
+it('сравнивает полные недели и передает упражнение и показатель на график', () => {
+  const onBrowseProgress = vi.fn()
+  const weekly = { from: '2026-11-30', to: '2026-12-27', rows: [
+    { id: 'a', name: 'Жим штанги', loads: [null, 200, 300, 450], best: [null, 50, 60, 60] },
+    { id: 'b', name: 'Жим ногами', loads: [null, null, 500, null], best: [null, null, 100, null] },
+  ] }
+  vi.mocked(useLiveQuery).mockReturnValue({ ...readyHome, summary: { ...readyHome.summary, weekly } })
+  render(<HomeScreen user={user} onBrowseProgress={onBrowseProgress} monthlyAutoBlocked />)
+  fireEvent.click(screen.getByText('+50%'))
+  expect(onBrowseProgress).toHaveBeenCalledWith({ exerciseId: 'a', tonnage: true, weekly: true })
+  fireEvent.click(screen.getByText('Лучший подход'))
+  fireEvent.click(screen.getByText('60 → 60 кг'))
+  expect(onBrowseProgress).toHaveBeenLastCalledWith({ exerciseId: 'a', tonnage: false, weekly: true })
+  fireEvent.click(screen.getByText('Все упражнения'))
+  expect(onBrowseProgress).toHaveBeenLastCalledWith({ exerciseId: null, tonnage: false, weekly: true })
+})

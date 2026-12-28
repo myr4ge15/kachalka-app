@@ -6,8 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { getHomeData, dismissMonthlySummary, markMonthlySummaryOpened, markBadgeHintSeen } from '../db/insights.js'
 import { getWorkouts } from '../db/repo.js'
 import { fmtDaysAgo } from '../lib/homeSummary.js'
-import { fmtTonnage } from '../lib/profileStats.js'
-import { fmtMetricValue } from '../lib/metric.js'
+import { fmtMetricValue, fmtNum } from '../lib/metric.js'
 import { plural } from '../lib/plural.js'
 import { tagSlug, GROUP_ORDER } from '../lib/dayTags.js'
 import { recoveryLead, readinessStatus } from '../lib/freshness.js'
@@ -127,7 +126,7 @@ const HOME_EMPTY_ITEMS = [
   { e: '🏆', t: 'Рекорды и выводы по твоим тренировкам' },
 ]
 
-export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgress, onOpenBadge, onOpenCalendar, onMonthlyWorkouts, monthlyAutoBlocked = false, onMonthlyBusyChange, focusRhythm = false, onFocusRhythmConsumed }) {
+export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgress, onBrowseProgress, onOpenBadge, onOpenCalendar, onMonthlyWorkouts, monthlyAutoBlocked = false, onMonthlyBusyChange, focusRhythm = false, onFocusRhythmConsumed }) {
   const [monthlyOpen, setMonthlyOpen] = useState(false)
   const [monthlyHidden, setMonthlyHidden] = useState(null)
   const [monthlyError, setMonthlyError] = useState(false)
@@ -211,8 +210,6 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
     )
   }
 
-  const t = fmtTonnage(summary.tonnage.month)
-  const pct = summary.tonnage.pct
   const lw = summary.lastWorkout
   const rhythm = summary.rhythm ?? []
   const chart = rhythmChart(rhythm)
@@ -260,21 +257,15 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
         <div className="home-block" aria-label={`Серия: ${summary.streak} ${plural(summary.streak, 'неделя', 'недели', 'недель')} подряд`}>
           <div className="home-block-k">Серия</div>
           <div className="home-block-n">{summary.streak}<span className="u"> нед.</span></div>
-          <div className="home-block-l">{summary.streak > 0 ? 'подряд с тренировками' : 'начни новую на этой неделе'}</div>
+
         </div>
         <div className="home-block">
-          <div className="home-block-k">Тоннаж · 30 дн.</div>
-          <div className="home-block-n">{t.value}<span className="u"> {t.unit}</span></div>
-          <div className="home-block-l">
-            {pct !== 0 && (
-              <span className={pct > 0 ? 'delta up' : 'delta down'}>
-                {pct > 0 ? `▲ +${pct}%` : `▼ ${pct}%`}{' · '}
-              </span>
-            )}
-            {summary.workouts30} трен. за 30 дн.
-          </div>
+          <div className="home-block-k">За 30 дней</div>
+          <div className="home-block-n">{summary.workouts30}<span className="u"> {plural(summary.workouts30, 'тренировка', 'тренировки', 'тренировок')}</span></div>
         </div>
       </div>
+
+      <WeeklyProgress weekly={summary.weekly} onBrowse={onBrowseProgress} />
 
       {(summary.progress?.total > 0 || home.badgeHint) && (
         <div className="menu-group home-exercise-progress" ref={progressRef}>
@@ -543,4 +534,56 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
       )}
     </div>
   )
+}
+
+function WeeklyProgress({ weekly, onBrowse }) {
+  const [tonnage, setTonnage] = useState(true)
+  const rows = weekly?.rows ?? []
+  function browse(exerciseId) {
+    onBrowse?.({ exerciseId, tonnage, weekly: true })
+  }
+  return (
+    <section className="weekly-progress">
+      <div className="weekly-heading">
+        <h3>Прогресс</h3>
+        {rows.length > 0 && <span><ProgressPeriod dates={[weekly.from, weekly.to]} /></span>}
+      </div>
+      <div className="card">
+        {rows.length > 0 && <>
+          <div className="seg" role="group" aria-label="Показатель">
+            {['Тоннаж', 'Лучший подход'].map((name, index) =>
+              <button key={name} className={'seg-item' + (tonnage === !index ? ' on' : '')}
+                aria-pressed={tonnage === !index} onClick={() => setTonnage(!index)}>{name}</button>)}
+          </div>
+          <div className="weekly-caption">Две последние полные недели</div>
+          {rows.slice(0, 3).map(row => {
+            const values = tonnage ? row.loads : row.best
+            const [before, after] = values.slice(-2)
+            const pct = before && after ? Math.round((after / before - 1) * 100) : null
+            const label = n => n == null ? '—' : fmtNum(Math.round(n * 100) / 100)
+            return <button key={row.id} className="weekly-row" onClick={() => browse(row.id)}>
+              <span><b>{row.name}</b><small>{label(before)} → {label(after)} кг</small></span>
+              <Sparkline values={values} />
+              <b className={pct > 0 ? 'up' : pct < 0 ? 'down' : ''}>{pct == null ? '—' : (pct > 0 ? '+' : '') + pct + '%'}</b>
+              <Chevron size={16} />
+            </button>
+          })}
+        </>}
+        <button className="weekly-all" onClick={() => browse(null)}>Все упражнения <Chevron inline size={16} /></button>
+      </div>
+    </section>
+  )
+}
+
+function Sparkline({ values }) {
+  const active = values.filter(Boolean)
+  const low = Math.min(...active)
+  const spread = Math.max(...active) - low
+  const y = v => spread ? 26 - (v - low) / spread * 22 : 15
+  return <svg aria-hidden="true" viewBox="0 0 64 30" width="64" height="30">
+    {values.map((v, i) => v && <g key={i}>
+      {values[i - 1] && <line x1={i * 20 - 18} y1={y(values[i - 1])} x2={i * 20 + 2} y2={y(v)} stroke="currentColor" strokeWidth="2.5" />}
+      <circle cx={i * 20 + 2} cy={y(v)} r="2" fill="currentColor" />
+    </g>)}
+  </svg>
 }

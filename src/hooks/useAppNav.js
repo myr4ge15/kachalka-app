@@ -333,7 +333,7 @@ export function useAppNav(user) {
       case 'freshness': return goTab('home')
       case 'feedback': return backFromFeedback()
       case 'admin': return goTab('profile')
-      case 'achievements': case 'circle': case 'friends': case 'body': return backToParent()
+      case 'progress': case 'achievements': case 'circle': case 'friends': case 'body': return backToParent()
       case 'myex': case 'whatsnew': case 'appearance': case 'pushset': return backToSettings()
       default: return undefined
     }

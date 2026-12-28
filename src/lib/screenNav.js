@@ -9,7 +9,7 @@
 
 // Вложенные роуты App.jsx — у каждого есть «Назад». Новый вложенный экран — сюда же.
 export const NESTED_ROUTES = new Set([
-  'notif', 'member', 'freshness', 'achievements', 'admin', 'myex', 'whatsnew', 'appearance', 'feedback', 'circle', 'pushset', 'friends', 'body',
+  'progress', 'notif', 'member', 'freshness', 'achievements', 'admin', 'myex', 'whatsnew', 'appearance', 'feedback', 'circle', 'pushset', 'friends', 'body',
 ])
 
 export function isNested(tab) {
@@ -26,7 +26,7 @@ export function nextScreenStack(stack, next) {
 
 export function initialScreenStack(tab) {
   if (!isNested(tab)) return [tab]
-  const parent = tab === 'member' ? 'feed' : ['notif', 'freshness'].includes(tab) ? 'home' : 'profile'
+  const parent = tab === 'member' ? 'feed' : ['notif', 'freshness', 'progress'].includes(tab) ? 'home' : 'profile'
   return [parent, tab]
 }
 

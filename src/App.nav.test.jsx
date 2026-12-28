@@ -95,7 +95,7 @@ const REACTION = 'reaction-11111111-2222-4333-8444-555555555555-u2'
 
 async function boot() {
   render(<App />)
-  await screen.findByTestId(/^screen-/)
+  await screen.findAllByTestId(/^screen-/)
 }
 const current = () => document.querySelector('.nav-current [data-testid^="screen-"]')?.dataset.testid.slice(7)
 const tab = (name) => fireEvent.click(within(document.querySelector('.tabbar')).getByText(name).closest('button'))
@@ -118,8 +118,13 @@ describe('App: вкладки', () => {
     tab('Лента'); await settle()
     expect(current()).toBe('feed')
     expect(sessionStorage.getItem('gym_app_tab')).toBe('feed')
-    tab('Прогресс'); await settle()
-    expect(current()).toBe('progress')
+    tab('Профиль'); await settle()
+    expect(current()).toBe('profile')
+    tab('Главная'); await settle()
+    act(() => seen.home.onBrowseProgress({ exerciseId: 'bench', tonnage: true, weekly: true })); await settle()
+    expect(seen.progress.initialView.tonnage).toBe(true)
+    act(() => seen.progress.onBack()); await settle()
+    expect(current()).toBe('home')
   })
 
   it('сохраненная вкладка переживает перезапуск; «member» и старая «workout» — нет', async () => {

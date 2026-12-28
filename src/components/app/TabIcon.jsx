@@ -30,6 +30,12 @@ export default function TabIcon({ name }) {
       <path d="M8 8h4M8 12h4M8 16h4" />
     </svg>
   )
+  if (name === 'profile') return (
+    <svg {...p}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 7 0 0 1 16 0Z" />
+    </svg>
+  )
   return (
     <svg {...p}>
       <path d="M3 17l6-6 4 4 8-8" />

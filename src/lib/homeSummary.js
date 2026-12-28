@@ -7,6 +7,7 @@
 // Ничего не считает заново, если это уже есть в profileStats/insights: серию и
 // «за месяц» берем из profileStats, тоннаж-окна и день/группы — из insights.
 // ============================================================================
+import { workingLoad } from './progressSeries.js'
 import { buildGoalGuide } from './progressGoal.js'
 import { minePrs } from './records.js'
 import { currentStreak, currentBestValue, goalProgress } from './profileStats.js'
@@ -138,6 +139,35 @@ function exerciseProgress(sorted, today, shapes) {
   }
 }
 
+// Четыре завершенные календарные недели. Пропуск не равен подходу с нулевым весом.
+function weeklyProgress(sorted, shapes, now) {
+  const end = dayIndex(mondayOf(now))
+  const rows = new Map()
+  for (const w of sorted) {
+    const index = Math.floor((dayIndex(w.performed_at) - end) / 7) + 4
+    if (!(index >= 0 && index < 4)) continue
+    for (const e of mainEntries(w)) {
+      const id = entryExId(e)
+      const shape = shapes.get(id)
+      if (shape?.metric !== 'weight' || entryUnitMetric(e, shape.metric) !== 'weight') continue
+      const sets = (e.sets ?? []).filter(s => s.load_input?.unit !== 'block')
+      const load = workingLoad(sets)
+      if (!load) continue
+      const row = rows.get(id) ?? {
+        id, name: shape.name ?? 'Упражнение', bench: shape.is_bench_lift,
+        loads: Array(4).fill(null), best: Array(4).fill(null),
+      }
+      row.loads[index] += load
+      row.best[index] = Math.max(row.best[index], leadingValue('weight', sets))
+      rows.set(id, row)
+    }
+  }
+  return {
+    from: progressDate(end - 28), to: progressDate(end - 1),
+    rows: [...rows.values()].sort((a, b) => Number(b.bench) - Number(a.bench)),
+  }
+}
+
 export function buildHomeSummary({ workouts, goals, now = new Date() } = {}) {
   const sorted = sortDesc(workouts)
   if (!sorted.length) {
@@ -184,6 +214,7 @@ export function buildHomeSummary({ workouts, goals, now = new Date() } = {}) {
     latestPr: minePrs(sorted, shapes).at(-1) ?? null,
     nearestGoal: nearestGoal(goals, sorted),
     rhythm: buildTrainingRhythm(sorted, { now }),
+    weekly: weeklyProgress(sorted, shapes, now),
     progress: exerciseProgress(sorted, today, shapes),
   }
 }

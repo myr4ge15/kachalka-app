@@ -8,6 +8,7 @@
 //     день (лучший единичный подход), детект бегущего рекорда (isPr), направление
 //     up/down/flat к прошлой сессии и расчетный 1ПМ (Эпли, только для весовых).
 // ============================================================================
+import { setTonnage } from './metric.js'
 import { bestSetResult, compareResults } from './records.js'
 import { bestOneRepMax } from './oneRepMax.js'
 import { cmpIsoAsc } from './cmp.js'
@@ -128,4 +129,41 @@ export function seriesValueSpread(series) {
     if (v > mx) mx = v
   }
   return mx - mn
+}
+
+// В номере блока нет массы. Не приписываем ему килограммы.
+export function workingLoad(sets) {
+  return sets.reduce((total, set) => total + (set.load_input?.unit === 'block' ? 0 : setTonnage('weight', set)), 0)
+}
+
+// Период уже отфильтрован. На границе учитываем только попавшие в него дни.
+export function groupProgress(days, tonnage, weekly) {
+  if (!weekly && !tonnage) return days
+  const groups = new Map()
+  for (const point of days) {
+    const date = new Date(point.day + 'T12:00:00')
+    if (weekly) date.setDate(date.getDate() - (date.getDay() + 6) % 7)
+    const day = localYmd(date)
+    const g = groups.get(day) ?? { day, value: 0, sets: [], workoutIds: [], orm: 0 }
+    if (tonnage) {
+      const sets = point.sets.filter(s => s.load_input?.unit !== 'block')
+      if (!sets.length) continue
+      g.value += workingLoad(sets)
+      g.sets.push(...sets)
+    } else {
+      g.value = Math.max(g.value, point.value)
+      g.orm = Math.max(g.orm, point.orm)
+      g.isPr ||= point.isPr
+      g.sets.push(...point.sets)
+    }
+    g.workoutIds.push(...point.workoutIds)
+    groups.set(day, g)
+  }
+  let prev
+  return Array.from(groups.values(), row => {
+    if (tonnage) row.value = Math.round(row.value * 100) / 100
+    row.dir = prev === row.value ? 'flat' : prev > row.value ? 'down' : 'up'
+    prev = row.value
+    return row
+  })
 }

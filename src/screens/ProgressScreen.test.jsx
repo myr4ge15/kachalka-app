@@ -53,7 +53,7 @@ describe('ProgressScreen — ориентир цели', () => {
       expect(choices).toHaveLength(count)
       fireEvent.click(choices[count - 1])
     }
-    expect(open).toHaveBeenCalledWith('w' + count, { exerciseId: 'bench', period: 'all', from: '', to: '' })
+    expect(open).toHaveBeenCalledWith('w' + count, { exerciseId: 'bench', period: 'all', from: '', to: '', weekly: false, tonnage: false })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
   it('показывает разрыв до активной цели и открывает ее', () => {
@@ -109,4 +109,20 @@ describe('ProgressScreen — рекорд и форма (v6.5.1)', () => {
     expect(screen.getByText('Здесь будет твой прогресс')).toBeInTheDocument()
     expect(screen.getByText(/пару тренировок/)).toBeInTheDocument() // fb_e3c71c08: не «после первой»
   })
+})
+
+it('показывает недельный тоннаж без цели по весу, переключает день и лучший подход', () => {
+  const records = [workout, { ...workout, id: 'w2', performed_at: '2026-07-21T12:00:00Z' },
+    { ...workout, id: 'w3', performed_at: '2026-07-29T12:00:00Z' }]
+  vi.mocked(useLiveQuery).mockImplementation(fn => String(fn).includes('getWorkouts') ? records : [])
+  render(<ProgressScreen user={{ id: 'u1' }} initialView={{ exerciseId: 'bench', tonnage: true, weekly: true }} />)
+  expect(screen.getByText('450 кг')).toBeInTheDocument()
+  expect(screen.getByText('-450 кг')).toBeInTheDocument()
+  expect(screen.getByText('-50% к 20.07')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Группировка'), { target: { value: 'day' } })
+  expect(screen.getByText('0 кг')).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Лучший подход'))
+  expect(screen.getByText(/Рекорд/)).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Тоннаж'))
+  expect(screen.getByText('За день')).toBeInTheDocument()
 })
