@@ -110,16 +110,23 @@ async function reachable(base) {
     if (!response.ok) return false
     const { epoch, version } = await response.json()
     return Number.isInteger(epoch) && /^\d+\.\d+\.\d+$/.test(version) &&
-      (base === PRIMARY || epoch > VERSION_EPOCH || (epoch === VERSION_EPOCH && cmpVersion(version, APP_VERSION) >= 0))
+      (base === PRIMARY || IS_BETA || epoch > VERSION_EPOCH || (epoch === VERSION_EPOCH && cmpVersion(version, APP_VERSION) >= 0))
   } catch { return false } finally { clearTimeout(timer) }
+}
+
+// Только по явной ссылке на бете: имитируем сбой основного адреса,
+// проверяем CORS реального резерва до выпуска, ничего туда не передаем.
+function canCheckPages() {
+  if (IS_BETA) return new URLSearchParams(window.location.search).get('check-pages') === '1'
+  return migrationDomain(window.location) === 'new'
 }
 
 export async function pagesRoute(userId) {
   try {
-    if (migrationDomain(window.location, IS_BETA) !== 'new' || !navigator.onLine || !await hasSession(userId)) return null
+    if (!canCheckPages() || !navigator.onLine || !await hasSession(userId)) return null
     const { data, error } = await withTimeout(supabase.rpc('domain_route'), 8000)
     if (error || typeof data !== 'boolean') return null
-    if (!data) {
+    if (!data && !IS_BETA) {
       if (await reachable(PRIMARY)) return null
       await new Promise(resolve => setTimeout(resolve, 3000))
       if (!navigator.onLine || await reachable(PRIMARY)) return null
@@ -130,8 +137,8 @@ export async function pagesRoute(userId) {
 }
 
 async function confirmPages(userId, route) {
-  if (migrationDomain(window.location, IS_BETA) !== 'new' || !await hasSession(userId)) return false
-  if (route === 'emergency' && await reachable(PRIMARY)) return false
+  if (!canCheckPages() || !await hasSession(userId)) return false
+  if (!IS_BETA && route === 'emergency' && await reachable(PRIMARY)) return false
   if (!await reachable(PAGES_URL)) return false
   const { data, error } = await withTimeout(supabase.rpc('confirm_pages_migration', {
     p_user_id: userId, p_device_id: deviceId(), p_version: APP_VERSION,

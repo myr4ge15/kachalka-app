@@ -7,9 +7,11 @@ import { pagesRoute, PAGES_URL, reportMigrationCheck, touchDomainMigration, fetc
 vi.mock('./supabase.js', () => ({ supabase: { rpc: vi.fn() }, hasSession: vi.fn() }))
 vi.mock('./domainMigration.js', () => ({ checkDomainMigration: vi.fn(), inspectDomainMigration: vi.fn() }))
 vi.mock('./local.js', () => ({ db: { name: 'gym_app_u' } }))
-vi.mock('../lib/appVersion.js', () => ({ APP_VERSION: '1.10.0', IS_BETA: false }))
+const build = vi.hoisted(() => ({ APP_VERSION: '1.10.0', IS_BETA: false }))
+vi.mock('../lib/appVersion.js', () => build)
 beforeEach(() => {
   vi.resetAllMocks()
+  build.IS_BETA = false
   localStorage.clear()
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
   vi.stubGlobal('window', { location: { protocol: 'https:', hostname: 'myr4ge15.github.io', pathname: '/kachalka-app/' } })
@@ -211,4 +213,14 @@ it('при сбое повторяет запрос и отменяет пере
     expect(await prepareDomainMigration('u', 'emergency')).toBe('ready')
     expect(supabase.rpc.mock.lastCall[1].p_managed).toBe(false)
   } finally { vi.useRealTimers() }
+})
+it('на бете только явная проверка обращается к резерву, без запроса к основному домену', async () => {
+  build.IS_BETA = true
+  const request = primary()
+  window.location.hostname = 'kachalka-beta.pages.dev'
+  expect(await pagesRoute('u')).toBeNull()
+  window.location.search = '?check-pages=1'
+  expect(await pagesRoute('u')).toBe('emergency')
+  expect(request).toHaveBeenCalledOnce()
+  expect(request.mock.calls[0][0]).toBe(PAGES_URL + 'version.json')
 })

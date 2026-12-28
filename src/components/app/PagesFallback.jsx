@@ -1,3 +1,4 @@
+import { IS_BETA } from '../../lib/appVersion.js'
 import { useEffect, useState } from 'react'
 import { prepareDomainMigration, pagesRoute, PAGES_URL } from '../../db/domainMigrationStatus.js'
 
@@ -21,10 +22,12 @@ export default function PagesFallback({ userId, messages }) {
       try {
         const route = await pagesRoute(userId)
         if (!available()) return
-        if (!route) { setNotice(''); return }
+        if (!route) { setNotice(IS_BETA ? 'Проверь доступ к Supabase и GitHub Pages.' : ''); return }
         const result = await prepareDomainMigration(userId, route)
         if (!available()) return
-        if (result === 'ready') window.location.replace(PAGES_URL + '?fallback=1')
+        if (result === 'ready' && IS_BETA) {
+          setNotice(route === 'managed' ? 'Плановый переезд проверен.' : 'Аварийный переход проверен.')
+        } else if (result === 'ready') window.location.replace(PAGES_URL + '?fallback=1')
         else setNotice(messages[result])
       } catch {
         if (available()) setNotice(messages.error)
@@ -50,5 +53,5 @@ export default function PagesFallback({ userId, messages }) {
     }
   }, [userId, messages])
   if (!notice) return null
-  return <aside className="domain-migration" role="status">Переход на запасной адрес отложен. {notice}</aside>
+  return <aside className="domain-migration" role="status">{IS_BETA ? 'Бета. Адрес не меняется.' : 'Переход на запасной адрес отложен.'} {notice}</aside>
 }

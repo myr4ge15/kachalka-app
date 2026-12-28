@@ -4,12 +4,15 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import DomainMigration from './DomainMigration.jsx'
 import { pagesRoute, prepareDomainMigration } from '../../db/domainMigrationStatus.js'
 
+const build = vi.hoisted(() => ({ IS_BETA: false }))
+vi.mock('../../lib/appVersion.js', () => build)
 vi.mock('../../db/domainMigrationStatus.js', () => ({
   PAGES_URL: 'https://myr4ge15.github.io/kachalka-app/', pagesRoute: vi.fn(), prepareDomainMigration: vi.fn(),
 }))
 const replace = vi.fn()
 beforeEach(() => {
   vi.resetAllMocks()
+  build.IS_BETA = false
   const target = new EventTarget()
   vi.stubGlobal('window', {
     document, location: { protocol: 'https:', hostname: 'kachalka-app.ru', pathname: '/app/', replace },
@@ -65,4 +68,15 @@ it('на резервном адресе не предлагает немедл�
   render(<DomainMigration userId="u" phase="retire" />)
   expect(pagesRoute).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+it.each([['managed', 'Плановый переезд'], ['emergency', 'Аварийный переход']])('проверка %s на бете не меняет адрес', async (route, text) => {
+  build.IS_BETA = true
+  window.location.hostname = 'kachalka-beta.pages.dev'
+  const view = render(<DomainMigration userId="u" />)
+  expect(pagesRoute).not.toHaveBeenCalled()
+  window.location.search = '?check-pages=1'
+  pagesRoute.mockResolvedValue(route)
+  view.rerender(<DomainMigration userId="u" />)
+  expect(await screen.findByRole('status')).toHaveTextContent(text)
+  expect(replace).not.toHaveBeenCalled()
 })

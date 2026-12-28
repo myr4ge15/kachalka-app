@@ -8,7 +8,7 @@ import SheetDialog from '../ui/SheetDialog.jsx'
 const TARGET = 'https://kachalka-app.ru/app/'
 const messages = {
   offline: 'Нужен интернет, чтобы проверить сохранение данных.',
-  draft: 'Проверь текущую тренировку, её правки и план следующей. Заверши или очисти их на этом устройстве и повтори проверку.',
+  draft: 'Проверь текущую тренировку, ее правки и план следующей. Заверши или очисти их на этом устройстве и повтори проверку.',
   sync: 'Синхронизация не завершилась. Подожди немного и повтори проверку. Если ошибка остается, проверь вход и синхронизацию в профиле.',
   account: 'Учетка изменилась. Закрой это окно и начни проверку заново.',
   pending: 'На устройстве остались неотправленные изменения. Проверь синхронизацию в профиле и повтори попытку.',
@@ -21,7 +21,11 @@ export default function DomainMigration({ userId, phase = import.meta.env.VITE_D
   const [status, setStatus] = useState('idle')
   const checking = useRef(false)
   if (migrationDomain(window.location, IS_BETA) === 'new') return <PagesFallback userId={userId} messages={messages} />
-  if (IS_BETA || new URLSearchParams(window.location.search).has('fallback')) return null
+  const query = new URLSearchParams(window.location.search)
+  if (IS_BETA) {
+    return query.get('check-pages') === '1' ? <PagesFallback userId={userId} messages={messages} /> : null
+  }
+  if (query.has('fallback')) return null
   const old = window.location.hostname === 'myr4ge15.github.io' && window.location.pathname.startsWith('/kachalka-app/')
   if (!old || !['announce', 'retire'].includes(phase)) return null
 
