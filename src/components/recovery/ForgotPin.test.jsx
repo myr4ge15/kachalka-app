@@ -68,10 +68,36 @@ describe('ForgotPin', () => {
     auth.requestPinReset.mockResolvedValueOnce(true)
     render(<ForgotPin initialLogin="masha" onBack={vi.fn()} onLogin={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Получить код в Telegram' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Использовать резервный код' }))
+    expect(await screen.findByLabelText('Код из Telegram')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Использовать резервный код' }))
     expect(screen.getByLabelText('Код восстановления')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Через Telegram' }))
     expect(screen.getByLabelText('Логин')).toHaveValue('masha')
+  })
+
+  it('без сети не отправляет запрос или новый PIN', async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    render(<ForgotPin initialLogin="masha" />)
+    fireEvent.click(screen.getByText('Получить код в Telegram'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Нет сети')
+    expect(auth.requestPinReset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Использовать резервный код'))
+    fillCode()
+    fireEvent.click(screen.getByText('Сменить PIN и войти'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Нет сети')
+    expect(auth.resetPinByCode).not.toHaveBeenCalled()
+  })
+
+  it('если PIN сменен, а сессия не получена, не предлагает повторять сброс', async () => {
+    auth.requestPinReset.mockResolvedValueOnce('id1')
+    auth.resetPinByTelegram.mockRejectedValueOnce(new auth.LoginError('reset_login_failed'))
+    render(<ForgotPin initialLogin="masha" />)
+    fireEvent.click(screen.getByText('Получить код в Telegram'))
+    fireEvent.change(await screen.findByLabelText('Код из Telegram'), { target: { value: '123456' } })
+    for (const input of screen.getAllByLabelText(/Новый PIN/)) fireEvent.change(input, { target: { value: '4826' } })
+    fireEvent.click(screen.getByText('Сменить PIN и войти'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('PIN сменен')
+    expect(screen.queryByLabelText('Код из Telegram')).toBeNull()
   })
 
   it('шеврон доступен, если PIN сменен, а журнал не открылся', async () => {

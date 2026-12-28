@@ -215,6 +215,7 @@ describe('вход: края', () => {
   it.each([
     ['по имени', () => auth.loginByName('Дима', '4826')],
     ['по приглашению', () => auth.registerByInvite('T', { name: 'Дима', pin: '4826' })],
+    ['по коду Telegram', () => auth.resetPinByTelegram('id', '001234', '4826')],
     ['по ссылке сброса', () => auth.applyPinReset('T', '4826')],
     ['по коду восстановления', () => auth.resetPinByCode('dima', 'C', '4826')],
   ])('ответ после выхода не применяется: %s', async (_name, call) => {
