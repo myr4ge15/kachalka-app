@@ -350,6 +350,7 @@ async function main() {
 
     if (want('progress-overview') || want('progress-chart')) {
       await tab('Главная')
+      await page.getByRole('button', { name: 'Тоннаж', exact: true }).click()
       await page.locator('.weekly-all').click()
       await page.locator('.prog-select').waitFor()
       await page.mouse.move(0, 0)

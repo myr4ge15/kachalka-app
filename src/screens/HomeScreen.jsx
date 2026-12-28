@@ -536,7 +536,7 @@ export default function HomeScreen({ user, onNavigate, onNewWorkout, onOpenProgr
 }
 
 function WeeklyProgress({ weekly, onBrowse }) {
-  const [tonnage, setTonnage] = useState(true)
+  const [tonnage, setTonnage] = useState(false)
   const rows = weekly?.rows ?? []
   function browse(exerciseId) {
     onBrowse?.({ exerciseId, tonnage, weekly: true })

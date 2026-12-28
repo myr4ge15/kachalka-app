@@ -470,6 +470,8 @@ test('кнопки на главных экранах не выходят за �
   await expectTidy(page, 'Лента')
 
   await openTab(page, 'Главная')
+  await expect(page.getByRole('button', { name: 'Лучший подход', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Тоннаж', exact: true }).click()
   await page.getByRole('button', { name: 'Все упражнения', exact: true }).click()
   await expect(page.locator('.prog-select')).toBeVisible()
   await expect(page.getByLabel('Группировка')).toHaveValue('week')
