@@ -5,7 +5,7 @@ import { isOnline, presenceLabel } from '../../lib/presence.js'
 import FriendButton from '../friends/FriendButton.jsx'
 import MoreMenu from '../ui/MoreMenu.jsx'
 
-// Участники круга: кто кого привел; владельцу — заявки (принять/отклонить), удалить
+// Участники круга. Только владельцу видны пригласившие и заявки (принять/отклонить), удалить
 // участника, передать круг. Действия с последствиями — в два нажатия.
 export default function CircleMembers({ api, circle, me, onChanged, onOpenMember, tick = 0 }) {
   // «В сети» (v8.6.0) — точка на аватарке участника.
@@ -90,7 +90,7 @@ export default function CircleMembers({ api, circle, me, onChanged, onOpenMember
               <MoreMenu label={'Действия: ' + m.name} btnClassName="frd-more" open={menu === m.user_id}
                 onToggle={() => { setArm(null); setMenu(menu === m.user_id ? null : m.user_id) }} onClose={closeMenu}>
                 <button type="button" role="menuitem" onClick={() => { closeMenu(); onOpenMember?.(m.user_id) }}>Открыть профиль</button>
-                {m.invited_by_name && !m.is_owner && <span className="more-menu-note">Код приглашения: {m.invited_by_name}</span>}
+                {isOwner && m.invited_by_name && !m.is_owner && <span className="more-menu-note">Пригласил: {m.invited_by_name}</span>}
                 {m.user_id !== me && <FriendButton me={me} memberId={m.user_id} compact />}
                 {isOwner && !m.is_owner && <>
                   <button type="button" role="menuitem" disabled={!!busy}

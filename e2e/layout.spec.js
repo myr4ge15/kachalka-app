@@ -572,3 +572,51 @@ test('раскрытые блоки круга отделены от загол�
     await expect(card).toBeHidden()
   }
 })
+
+test('меню участника круга выравнивает действия и статусы, пригласившего видит только владелец', async ({ page, context }) => {
+  await context.route(/supabase\.co/, route => route.abort())
+  await page.setViewportSize({ width: 393, height: 793 })
+  await page.goto(APP)
+  await page.evaluate(async () => {
+    const { default: React } = await import('/kachalka-app/node_modules/.vite/deps/react.js')
+    const { default: ReactDOM } = await import('/kachalka-app/node_modules/.vite/deps/react-dom_client.js')
+    const { default: CircleMembers } = await import('/kachalka-app/src/components/circle/CircleMembers.jsx')
+    const { id } = await (await import('/kachalka-app/src/test/e2eSeed.js')).seedE2E()
+    const { setMeta } = await import('/kachalka-app/src/db/local.js')
+    await setMeta('fr_list', { items: [{ user_id: 'anna', state: 'outgoing' }] })
+    const host = document.createElement('div')
+    host.className = 'screen fc-screen'
+    document.getElementById('root').style.display = 'none'
+    document.body.append(host)
+    const api = { members: async () => [
+      { user_id: id, name: 'Саша', status: 'active', is_owner: true },
+      { user_id: 'anna', name: 'Анна', status: 'active', invited_by_name: 'Александр Сергеевич' },
+      { user_id: 'ivan', name: 'Иван', status: 'active', invited_by_name: 'Анна' },
+    ] }
+    const root = ReactDOM.createRoot(host)
+    window.showCircle = owner => root.render(React.createElement(CircleMembers, {
+      key: String(owner), api, me: owner ? id : 'ivan', circle: { circle_id: 'c1', is_owner: owner },
+    }))
+    window.showCircle(false)
+  })
+  const menu = page.getByRole('menu')
+  for (const owner of [false, true]) {
+    if (owner) {
+      await page.evaluate(() => window.showCircle(true))
+      await expect(menu).toHaveCount(0)
+    }
+    await page.getByRole('button', { name: 'Действия: Анна' }).click()
+    await expect(menu.getByText('Заявка в друзья отправлена')).toBeVisible()
+    await expect(menu.getByText('Пригласил: Александр Сергеевич')).toHaveCount(owner ? 1 : 0)
+    await settle(page)
+    const rows = await menu.locator(':scope > *').evaluateAll(items => items.map(el => {
+      const css = getComputedStyle(el)
+      return [css.fontSize, css.paddingLeft, css.textAlign, el.scrollWidth <= el.clientWidth]
+    }))
+    for (const row of rows) expect(row).toEqual(['15px', '16px', 'left', true])
+    await page.screenshot({ path: owner ? 'desk-previews/fb_85931e2a.png' : 'desk-previews/fb_89ffaa78.png' })
+  }
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Действия: Иван' }).click()
+  await expect(menu.getByRole('menuitem', { name: '+ В друзья' })).toHaveCSS('justify-content', 'flex-start')
+})

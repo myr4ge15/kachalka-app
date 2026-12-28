@@ -46,11 +46,18 @@ describe('CircleMembers — владелец', () => {
     api.transfer.mockResolvedValueOnce('has_own')
     renderOwner()
     fireEvent.click(await screen.findByRole('button', { name: 'Действия: Маша' }))
-    expect(screen.getByText('Код приглашения: Я')).toBeInTheDocument()
+    expect(screen.getByText('Пригласил: Я')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Передать круг' }))
     expect(api.transfer).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Точно передать?' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('У Маша уже есть свой круг — передать нельзя.')
+  })
+
+  it('участник не видит пригласившего и заявки даже при ответе старого сервера', async () => {
+    renderOwner({ circle: { circle_id: 'c1', is_owner: false }, me: 'u4' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Действия: Маша' }))
+    expect(screen.getByRole('menuitem', { name: 'Открыть профиль' })).toBeInTheDocument()
+    expect(screen.queryByText(/Пригласил|по коду|Хотят в круг/)).toBeNull()
   })
 
   it('«Открыть профиль» из меню', async () => {

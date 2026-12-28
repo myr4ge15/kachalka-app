@@ -2150,7 +2150,12 @@ img.avatar-lg.has-img {
 .more-menu > button.danger { color: var(--red-text); }
 /* button + button — сильнее, чем `.more-menu > button { border: 0 }`: с одним `* + *` черта не рисовалась (fb_9e2f05c2). */
 .more-menu > * + *, .more-menu > button + button { border-top: 1px solid var(--menu-sep); }
-.more-menu-note { padding: 8px 16px; font-size: var(--fs-meta); color: var(--muted); }
+.fc-members .more-menu { width: min(260px, calc(100vw - 56px)); min-width: 0; }
+.fc-members .more-menu > :is(button, .more-menu-note) {
+  display: flex; align-items: center; justify-content: flex-start; min-height: 44px; padding: 10px 16px;
+  font-size: var(--fs-body); line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere;
+}
+.more-menu-note { color: var(--muted); }
 @keyframes more-menu-in { from { opacity: 0; transform: translateY(-4px); } }
 .more-menu.up { animation-name: more-menu-in-up; }
 @keyframes more-menu-in-up { from { opacity: 0; transform: translateY(4px); } }
@@ -4728,12 +4733,6 @@ html[data-sheet-open] .content { overflow-y: hidden; }
 .frd-sheet .card { margin-bottom: 12px; }
 .frd-code-lab { display: block; }
 .feed-empty-acts { margin-top: 12px; }
-.frd-compact { align-self: flex-start; padding: 6px 0 2px; font-size: var(--fs-meta); min-height: 0; }
-/* В меню «⋯» участника круга — как остальные пункты меню, а не мелкая подпись (fb_a8121a0a). */
-.more-menu > .frd-compact {
-  align-self: stretch; display: flex; align-items: center; min-height: 44px; padding: 0 14px;
-  font-size: inherit; text-align: left; border-top: 1px solid var(--border);
-}
 /* Аватары — не «картинки сайта» (v8.9.6): долгое нажатие на iPhone открывало меню
    «Сохранить в Фото / Скопировать субъект» и фото тащилось по экрану. */
 img.has-img, .avatar-lightbox-img { -webkit-touch-callout: none; -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
